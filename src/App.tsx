@@ -35,11 +35,7 @@ const Groups = lazy(() =>
 	})),
 );
 
-const Meetings = lazy(() =>
-	import('./pages/Community').then((module) => ({
-		default: module.Meetings,
-	})),
-);
+const Meetings = lazy(() => import('./pages/meetings'));
 
 const Proposals = lazy(() =>
 	import('./pages/Community').then((module) => ({
@@ -70,6 +66,10 @@ const Settings = lazy(() =>
 		default: module.Settings,
 	})),
 );
+
+const Profile = lazy(() => import('./pages/Profile'));
+
+const Developer = lazy(() => import('./pages/Developer'));
 
 // Loading screen
 function PageLoader() {
@@ -160,6 +160,16 @@ function AppRoutes() {
 						<Route
 							path='settings'
 							element={<Settings />}
+						/>
+
+						<Route
+							path='profile'
+							element={<Profile />}
+						/>
+
+						<Route
+							path='developer'
+							element={<Developer />}
 						/>
 					</Route>
 

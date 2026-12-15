@@ -80,6 +80,49 @@ type Meeting = {
 	ended_at: string | null;
 };
 
+type Proposal = {
+	id: string;
+	author_id: string;
+	title: string;
+	description: string;
+	status:
+		| 'submitted'
+		| 'under_review'
+		| 'debate'
+		| 'voting'
+		| 'accepted'
+		| 'rejected'
+		| 'implemented'
+		| 'archived';
+	created_at: string;
+	votes: {
+		support: number;
+		oppose: number;
+		abstain: number;
+	};
+};
+
+type EventItem = {
+	id: string;
+	title: string;
+	description: string | null;
+	starts_at: string;
+	ends_at: string | null;
+	location: string | null;
+	meeting_url: string | null;
+	created_by: string | null;
+	rsvp: 'going' | 'maybe' | 'not_going' | null;
+};
+
+type NotificationItem = {
+	id: string;
+	title: string;
+	body: string;
+	link: string | null;
+	read_at: string | null;
+	created_at: string;
+};
+
 const isAdminRole = (role?: string) =>
 	role === 'super_admin' || role === 'state_admin' || role === 'chapter_admin';
 
@@ -1203,82 +1246,645 @@ export function Meetings() {
 }
 
 /* =========================================================
-   REMAINING PAGES
-   These are deliberately not presented as completed features.
+   PROPOSALS
 ========================================================= */
 
-function ComingSoon({
-	eyebrow,
-	title,
-	text,
-	icon,
-}: {
-	eyebrow: string;
-	title: string;
-	text: string;
-	icon: React.ReactNode;
-}) {
+export function Proposals() {
+	const { user, notify } = useStore();
+	const [proposals, setProposals] = useState<Proposal[]>([]);
+	const [title, setTitle] = useState('');
+	const [description, setDescription] = useState('');
+	const [loading, setLoading] = useState(true);
+	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState('');
+	const approved = user?.membershipStatus === 'approved';
+	const admin = isAdminRole(user?.role);
+
+	const loadProposals = useCallback(async () => {
+		if (!supabase || !user) return;
+		setLoading(true);
+		setError('');
+
+		try {
+			const [proposalResult, voteResult] = await Promise.all([
+				supabase
+					.from('proposals')
+					.select('id, author_id, title, description, status, created_at')
+					.order('created_at', { ascending: false }),
+				supabase
+					.from('proposal_votes')
+					.select('proposal_id, vote, voter_id'),
+			]);
+
+			if (proposalResult.error) throw proposalResult.error;
+			if (voteResult.error) throw voteResult.error;
+
+			const votes = voteResult.data || [];
+			setProposals(
+				(proposalResult.data || []).map((proposal) => ({
+					...proposal,
+					votes: {
+						support: votes.filter(
+							(vote) =>
+								vote.proposal_id === proposal.id && vote.vote === 'support',
+						).length,
+						oppose: votes.filter(
+							(vote) =>
+								vote.proposal_id === proposal.id && vote.vote === 'oppose',
+						).length,
+						abstain: votes.filter(
+							(vote) =>
+								vote.proposal_id === proposal.id && vote.vote === 'abstain',
+						).length,
+					},
+				})),
+			);
+		} catch (loadError) {
+			setError(getError(loadError));
+		} finally {
+			setLoading(false);
+		}
+	}, [user]);
+
+	useEffect(() => {
+		void loadProposals();
+	}, [loadProposals]);
+
+	async function submitProposal() {
+		if (!supabase || !user) return;
+		if (!approved) {
+			notify('Your membership must be approved before submitting an idea.');
+			return;
+		}
+		if (title.trim().length < 5 || description.trim().length < 20) {
+			setError('Use a descriptive title and at least 20 characters of detail.');
+			return;
+		}
+
+		setSaving(true);
+		setError('');
+
+		try {
+			const { error: insertError } = await supabase.from('proposals').insert({
+				author_id: user.id,
+				title: title.trim(),
+				description: description.trim(),
+				status: 'submitted',
+			});
+
+			if (insertError) throw insertError;
+			setTitle('');
+			setDescription('');
+			notify('Your proposal was submitted for review.');
+			await loadProposals();
+		} catch (submitError) {
+			setError(getError(submitError));
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	async function vote(proposal: Proposal, value: 'support' | 'oppose' | 'abstain') {
+		if (!supabase || !user) return;
+		if (!approved) {
+			notify('Your membership must be approved before voting.');
+			return;
+		}
+		if (proposal.status !== 'voting') {
+			notify('Voting is not open for this proposal.');
+			return;
+		}
+
+		try {
+			const { error: voteError } = await supabase
+				.from('proposal_votes')
+				.upsert(
+					{ proposal_id: proposal.id, voter_id: user.id, vote: value },
+					{ onConflict: 'proposal_id,voter_id' },
+				);
+
+			if (voteError) throw voteError;
+			await loadProposals();
+			notify('Your vote has been recorded.');
+		} catch (voteError) {
+			setError(getError(voteError));
+		}
+	}
+
+	async function updateStatus(proposal: Proposal, status: Proposal['status']) {
+		if (!supabase || !admin) return;
+		try {
+			const { error: statusError } = await supabase
+				.from('proposals')
+				.update({ status })
+				.eq('id', proposal.id);
+
+			if (statusError) throw statusError;
+			await loadProposals();
+			notify(`Proposal status updated to ${status.replace('_', ' ')}.`);
+		} catch (statusError) {
+			setError(getError(statusError));
+		}
+	}
+
 	return (
 		<>
 			<PageHead
-				eyebrow={eyebrow}
-				title={title}
-				text={text}
+				eyebrow='PARTICIPATE'
+				title='Proposals & ideas'
+				text='Submit community proposals, discuss the details and vote when a proposal reaches the voting stage.'
 			/>
-			<div className='empty-feature panel'>
-				<div className='feature-orb'>{icon}</div>
-				<span className='section-kicker'>FEATURE IN DEVELOPMENT</span>
-				<h2>This section is not connected yet.</h2>
-				<p>
-					This feature will be connected to Supabase before it is presented as
-					operational. No demo submissions are being saved.
-				</p>
+			<ErrorMessage message={error} />
+
+			<div className='proposal-layout'>
+				<section className='panel proposal-form'>
+					<Lightbulb />
+					<h2>Submit an idea</h2>
+					<p>
+						Describe a practical proposal that can support youth inclusion,
+						governance or community development.
+					</p>
+					<input
+						value={title}
+						onChange={(event) => setTitle(event.target.value)}
+						placeholder='Proposal title'
+						maxLength={180}
+					/>
+					<textarea
+						value={description}
+						onChange={(event) => setDescription(event.target.value)}
+						placeholder='Explain the issue, proposed action and expected benefit.'
+						maxLength={12000}
+					/>
+					<button
+						className='btn-primary'
+						onClick={submitProposal}
+						disabled={saving || !approved}
+					>
+						{saving ? <Loader2 className='spin' /> : <Plus />}
+						{saving ? 'Submitting...' : 'Submit proposal'}
+					</button>
+				</section>
+
+				<section>
+					{loading ? (
+						<LoadingMessage text='Loading proposals...' />
+					) : proposals.length === 0 ? (
+						<div className='panel empty-state'>
+							<Lightbulb />
+							<h3>No proposals yet</h3>
+							<p>Be the first member to submit a community proposal.</p>
+						</div>
+					) : (
+						proposals.map((proposal) => (
+							<article
+								className='panel idea-card'
+								key={proposal.id}
+							>
+								<span>{proposal.status.replace('_', ' ').toUpperCase()}</span>
+								<h3>{proposal.title}</h3>
+								<p>{proposal.description}</p>
+								<small>
+									Submitted {formatDate(proposal.created_at)}
+								</small>
+								<div className='proposal-votes'>
+									<button onClick={() => vote(proposal, 'support')}>
+										Support · {proposal.votes.support}
+									</button>
+									<button onClick={() => vote(proposal, 'oppose')}>
+										Oppose · {proposal.votes.oppose}
+									</button>
+									<button onClick={() => vote(proposal, 'abstain')}>
+										Abstain · {proposal.votes.abstain}
+									</button>
+								</div>
+
+								{admin && (
+									<div className='proposal-admin'>
+										<label>
+											Admin status
+											<select
+												value={proposal.status}
+												onChange={(event) =>
+													updateStatus(
+														proposal,
+														event.target.value as Proposal['status'],
+													)
+												}
+											>
+												<option value='submitted'>Submitted</option>
+												<option value='under_review'>Under review</option>
+												<option value='debate'>Debate</option>
+												<option value='voting'>Voting</option>
+												<option value='accepted'>Accepted</option>
+												<option value='rejected'>Rejected</option>
+												<option value='implemented'>Implemented</option>
+												<option value='archived'>Archived</option>
+											</select>
+										</label>
+									</div>
+								)}
+							</article>
+						))
+					)}
+				</section>
 			</div>
 		</>
 	);
 }
 
-export function Proposals() {
-	return (
-		<ComingSoon
-			eyebrow='PARTICIPATE'
-			title='Proposals & ideas'
-			text='A structured space for community suggestions, discussion and voting.'
-			icon={<Lightbulb />}
-		/>
-	);
-}
+/* =========================================================
+   EVENTS
+========================================================= */
 
 export function Events() {
+	const { user, notify } = useStore();
+	const [events, setEvents] = useState<EventItem[]>([]);
+	const [title, setTitle] = useState('');
+	const [description, setDescription] = useState('');
+	const [startsAt, setStartsAt] = useState('');
+	const [endsAt, setEndsAt] = useState('');
+	const [location, setLocation] = useState('');
+	const [meetingUrl, setMeetingUrl] = useState('');
+	const [loading, setLoading] = useState(true);
+	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState('');
+	const admin = isAdminRole(user?.role);
+
+	const loadEvents = useCallback(async () => {
+		if (!supabase || !user) return;
+		setLoading(true);
+		setError('');
+
+		try {
+			const [eventResult, rsvpResult] = await Promise.all([
+				supabase
+					.from('events')
+					.select(
+						'id, title, description, starts_at, ends_at, location, meeting_url, created_by',
+					)
+					.order('starts_at', { ascending: true }),
+				supabase
+					.from('event_rsvps')
+					.select('event_id, response, member_id')
+					.eq('member_id', user.id),
+			]);
+
+			if (eventResult.error) throw eventResult.error;
+			if (rsvpResult.error) throw rsvpResult.error;
+
+			const rsvpMap = new Map(
+				(rsvpResult.data || []).map((rsvp) => [rsvp.event_id, rsvp.response]),
+			);
+
+			setEvents(
+				(eventResult.data || []).map((event) => ({
+					...event,
+					rsvp: rsvpMap.get(event.id) || null,
+				})),
+			);
+		} catch (loadError) {
+			setError(getError(loadError));
+		} finally {
+			setLoading(false);
+		}
+	}, [user]);
+
+	useEffect(() => {
+		void loadEvents();
+	}, [loadEvents]);
+
+	async function createEvent() {
+		if (!supabase || !user || !admin) return;
+		if (!title.trim() || !startsAt) {
+			setError('Enter an event title and start date.');
+			return;
+		}
+
+		setSaving(true);
+		setError('');
+
+		try {
+			const { error: insertError } = await supabase.from('events').insert({
+				title: title.trim(),
+				description: description.trim() || null,
+				starts_at: new Date(startsAt).toISOString(),
+				ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+				location: location.trim() || null,
+				meeting_url: meetingUrl.trim() || null,
+				created_by: user.id,
+			});
+
+			if (insertError) throw insertError;
+			setTitle('');
+			setDescription('');
+			setStartsAt('');
+			setEndsAt('');
+			setLocation('');
+			setMeetingUrl('');
+			notify('Event published successfully.');
+			await loadEvents();
+		} catch (createError) {
+			setError(getError(createError));
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	async function rsvp(event: EventItem, response: 'going' | 'maybe' | 'not_going') {
+		if (!supabase || !user) return;
+		try {
+			const { error: rsvpError } = await supabase
+				.from('event_rsvps')
+				.upsert(
+					{ event_id: event.id, member_id: user.id, response },
+					{ onConflict: 'event_id,member_id' },
+				);
+
+			if (rsvpError) throw rsvpError;
+			await loadEvents();
+			notify('Your event response has been saved.');
+		} catch (rsvpError) {
+			setError(getError(rsvpError));
+		}
+	}
+
 	return (
-		<ComingSoon
-			eyebrow="WHAT'S HAPPENING"
-			title='Events'
-			text='Stay informed about activities, programmes and gatherings.'
-			icon={<CalendarDays />}
-		/>
+		<>
+			<PageHead
+				eyebrow="WHAT'S HAPPENING"
+				title='Events'
+				text='Official APYM activities, programmes and gatherings.'
+			/>
+			<ErrorMessage message={error} />
+
+			{admin && (
+				<section className='panel event-form'>
+					<CalendarDays />
+					<h2>Create an event</h2>
+					<input
+						value={title}
+						onChange={(event) => setTitle(event.target.value)}
+						placeholder='Event title'
+					/>
+					<textarea
+						value={description}
+						onChange={(event) => setDescription(event.target.value)}
+						placeholder='Event description'
+					/>
+					<div className='event-form-grid'>
+						<label>
+							Starts
+							<input
+								type='datetime-local'
+								value={startsAt}
+								onChange={(event) => setStartsAt(event.target.value)}
+							/>
+						</label>
+						<label>
+							Ends
+							<input
+								type='datetime-local'
+								value={endsAt}
+								onChange={(event) => setEndsAt(event.target.value)}
+							/>
+						</label>
+						<label>
+							Location
+							<input
+								value={location}
+								onChange={(event) => setLocation(event.target.value)}
+								placeholder='Venue or community'
+							/>
+						</label>
+						<label>
+							Online link
+							<input
+								value={meetingUrl}
+								onChange={(event) => setMeetingUrl(event.target.value)}
+								placeholder='https://...'
+							/>
+						</label>
+					</div>
+					<button
+						className='btn-primary'
+						onClick={createEvent}
+						disabled={saving}
+					>
+						{saving ? <Loader2 className='spin' /> : <Plus />}
+						{saving ? 'Publishing...' : 'Publish event'}
+					</button>
+				</section>
+			)}
+
+			{loading ? (
+				<LoadingMessage text='Loading events...' />
+			) : events.length === 0 ? (
+				<div className='panel empty-state'>
+					<CalendarDays />
+					<h3>No events published</h3>
+					<p>Official activities will appear here.</p>
+				</div>
+			) : (
+				<div className='event-grid'>
+					{events.map((event) => (
+						<article
+							className='panel event-card'
+							key={event.id}
+						>
+							<span className='section-kicker'>
+								{formatDate(event.starts_at)}
+							</span>
+							<h3>{event.title}</h3>
+							<p>{event.description || 'APYM community event.'}</p>
+							{event.location && <p>Location: {event.location}</p>}
+							{event.meeting_url && (
+								<a
+									className='text-link'
+									href={event.meeting_url}
+									target='_blank'
+									rel='noreferrer'
+								>
+									Open event link <ArrowUpRight size={14} />
+								</a>
+							)}
+							<div className='rsvp-actions'>
+								{(['going', 'maybe', 'not_going'] as const).map((response) => (
+									<button
+										key={response}
+										className={event.rsvp === response ? 'active' : ''}
+										onClick={() => rsvp(event, response)}
+									>
+										{response.replace('_', ' ')}
+									</button>
+							 ))}
+							</div>
+						</article>
+					))}
+				</div>
+			)}
+		</>
 	);
 }
+
+/* =========================================================
+   MEMBER DIRECTORY
+========================================================= */
 
 export function Members() {
+	const { user } = useStore();
+	const [members, setMembers] = useState<Profile[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState('');
+
+	const loadMembers = useCallback(async () => {
+		if (!supabase || !user) return;
+		setLoading(true);
+		setError('');
+
+		try {
+			const { data, error: membersError } = await supabase
+				.from('profiles')
+				.select('id, full_name, role, chapter_label, avatar_url')
+				.eq('membership_status', 'approved')
+				.order('full_name', { ascending: true });
+
+			if (membersError) throw membersError;
+			setMembers((data || []) as Profile[]);
+		} catch (loadError) {
+			setError(getError(loadError));
+		} finally {
+			setLoading(false);
+		}
+	}, [user]);
+
+	useEffect(() => {
+		void loadMembers();
+	}, [loadMembers]);
+
 	return (
-		<ComingSoon
-			eyebrow='THE PEOPLE'
-			title='Member directory'
-			text='A directory for verified members across the APYM network.'
-			icon={<Users />}
-		/>
+		<>
+			<PageHead
+				eyebrow='THE PEOPLE'
+				title='Member directory'
+				text='Approved members across the APYM network.'
+			/>
+			<ErrorMessage message={error} />
+			{loading ? (
+				<LoadingMessage text='Loading members...' />
+			) : (
+				<div className='member-grid'>
+					{members.map((member) => (
+						<article
+							className='panel member-card'
+							key={member.id}
+						>
+							<div className='member-avatar'>{member.full_name[0]}</div>
+							<h3>{member.full_name}</h3>
+							<p>{member.chapter_label || 'APYM member'}</p>
+							<span>{member.role.replace('_', ' ')}</span>
+						</article>
+					))}
+				</div>
+			)}
+		</>
 	);
 }
 
+/* =========================================================
+   NOTIFICATIONS
+========================================================= */
+
 export function Notifications() {
+	const { user, notify } = useStore();
+	const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState('');
+
+	const loadNotifications = useCallback(async () => {
+		if (!supabase || !user) return;
+		setLoading(true);
+		setError('');
+
+		try {
+			const { data, error: notificationError } = await supabase
+				.from('notifications')
+				.select('id, title, body, link, read_at, created_at')
+				.eq('member_id', user.id)
+				.order('created_at', { ascending: false });
+
+			if (notificationError) throw notificationError;
+			setNotifications((data || []) as NotificationItem[]);
+		} catch (loadError) {
+			setError(getError(loadError));
+		} finally {
+			setLoading(false);
+		}
+	}, [user]);
+
+	useEffect(() => {
+		void loadNotifications();
+	}, [loadNotifications]);
+
+	async function markRead(notification: NotificationItem) {
+		if (!supabase || !user || notification.read_at) return;
+		try {
+			const { error: updateError } = await supabase
+				.from('notifications')
+				.update({ read_at: new Date().toISOString() })
+				.eq('id', notification.id)
+				.eq('member_id', user.id);
+
+			if (updateError) throw updateError;
+			await loadNotifications();
+			notify('Notification marked as read.');
+		} catch (readError) {
+			setError(getError(readError));
+		}
+	}
+
 	return (
-		<ComingSoon
-			eyebrow='STAY INFORMED'
-			title='Notifications'
-			text='Updates and important activity from your APYM community.'
-			icon={<Bell />}
-		/>
+		<>
+			<PageHead
+				eyebrow='STAY INFORMED'
+				title='Notifications'
+				text='Important APYM updates, community activity and birthday messages.'
+			/>
+			<ErrorMessage message={error} />
+			{loading ? (
+				<LoadingMessage text='Loading notifications...' />
+			) : notifications.length === 0 ? (
+				<div className='panel empty-state'>
+					<Bell />
+					<h3>No notifications yet</h3>
+					<p>Important updates will appear here.</p>
+				</div>
+			) : (
+				<div className='panel notification-list'>
+					{notifications.map((notification) => (
+						<div
+							key={notification.id}
+							className={notification.read_at ? '' : 'unread'}
+						>
+							<Bell />
+							<span>
+								<b>{notification.title}</b>
+								<small>{notification.body}</small>
+							</span>
+							<time>{formatDate(notification.created_at)}</time>
+							{!notification.read_at && (
+								<button
+									className='btn-soft'
+									onClick={() => markRead(notification)}
+								>
+									Mark read
+								</button>
+							)}
+						</div>
+					))}
+				</div>
+			)}
+		</>
 	);
 }
 
@@ -1319,6 +1925,15 @@ export function Settings() {
 							</button>
 						))}
 					</div>
+
+					<label className='custom-accent'>
+						<span>Custom accent</span>
+						<input
+							type='color'
+							value={/^#[0-9a-f]{6}$/i.test(theme) ? theme : '#10b981'}
+							onChange={(event) => setTheme(event.target.value)}
+						/>
+					</label>
 				</section>
 
 				<section className='panel settings-card'>

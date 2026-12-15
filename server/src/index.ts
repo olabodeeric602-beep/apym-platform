@@ -1,7 +1,21 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import meetingsRouter from './routes/meetings.js';
+
+dotenv.config({ path: '../.env' });
+dotenv.config({ path: 'server.env' });
+
+process.env.SUPABASE_URL ||= process.env.VITE_SUPABASE_URL;
+
+if (
+	!process.env.SUPABASE_ANON_KEY ||
+	process.env.SUPABASE_ANON_KEY.includes('YOUR_')
+) {
+	process.env.SUPABASE_ANON_KEY =
+		process.env.VITE_SUPABASE_ANON_KEY ||
+		process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+}
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;

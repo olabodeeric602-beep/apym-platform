@@ -19,6 +19,8 @@ export type Member = {
 	chapter: string;
 	membershipStatus: MembershipStatus;
 	avatar?: string;
+	birthday?: string | null;
+	bio?: string | null;
 };
 
 export type Post = {
@@ -86,7 +88,9 @@ export const navItems = [
 	['Events', '/app/events'],
 	['Members', '/app/members'],
 	['Notifications', '/app/notifications'],
+	['Profile', '/app/profile'],
 	['Settings', '/app/settings'],
+	['About developer', '/app/developer'],
 ] as const;
 
 export function isPlatformAdmin(role: PlatformRole): boolean {

@@ -13,6 +13,25 @@ npm run dev
 
 The local `.env` file is already configured for the Supabase project supplied by the owner. Keep it private and never commit it. The client supports `VITE_SUPABASE_PUBLISHABLE_KEY` and the older `VITE_SUPABASE_ANON_KEY` variable. A publishable key is intended for browser use; never put a database password or service-role/secret key in this file.
 
+Set `VITE_API_URL` to the meeting API URL. For local development this is
+`http://localhost:5000/api`.
+
+## Run LiveKit meetings
+
+The active meeting page uses LiveKit rooms inside APYM. It does not open an
+external meeting link.
+
+1. Create a LiveKit Cloud project or self-hosted LiveKit deployment.
+2. In `server/server.env`, set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and
+   `LIVEKIT_API_SECRET`. Never expose the API secret in the frontend `.env`.
+3. Start the meeting API from the `server` folder with `npm run dev`.
+4. Start the frontend with `npm run dev`.
+5. An administrator schedules a meeting, starts it, and approved members join
+   the in-app LiveKit room according to the selected access level.
+
+The meeting API verifies the Supabase session and profile before issuing a
+short-lived LiveKit access token. Keep `LIVEKIT_API_SECRET` on the server only.
+
 ## Create the backend
 
 1. Open the Supabase project dashboard.
@@ -23,7 +42,7 @@ The local `.env` file is already configured for the Supabase project supplied by
 6. In **Authentication → URL Configuration**, add your local development URL (`http://localhost:5173`) and your final deployed URL to the allowed redirect URLs.
 7. In **Table Editor**, confirm the tables and in **Storage**, confirm the three private buckets were created.
 
-The SQL creates chapters, profiles, membership applications, position assignments, posts, likes, comments, groups, group membership, proposals, votes, proposal discussions, events, RSVPs, restricted meetings, notifications, reports, audit logs, a new-user profile trigger, Row Level Security policies and private media buckets.
+The SQL creates chapters, profiles, membership applications, position assignments, posts, likes, comments, groups, group membership, proposals, votes, proposal discussions, events, RSVPs, LiveKit meeting records, notifications, reports, audit logs, a new-user profile trigger, Row Level Security policies and private media buckets.
 
 ## Important governance and security setup
 

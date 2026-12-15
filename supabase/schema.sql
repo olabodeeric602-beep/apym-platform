@@ -189,6 +189,36 @@ create table if not exists public.meetings (
   created_at timestamptz not null default now()
 );
 
+-- LiveKit meeting fields. Existing projects may already have the older
+-- meeting_url table shape, so add the new columns without replacing data.
+alter table public.meetings
+  add column if not exists room_name text,
+  add column if not exists status text not null default 'scheduled',
+  add column if not exists started_at timestamptz,
+  add column if not exists ended_at timestamptz;
+
+update public.meetings
+set status = 'scheduled'
+where status is null;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'meetings_status_check'
+      and conrelid = 'public.meetings'::regclass
+  ) then
+    alter table public.meetings
+      add constraint meetings_status_check
+      check (status in ('scheduled','live','ended','cancelled'));
+  end if;
+end $$;
+
+create unique index if not exists meetings_room_name_unique
+  on public.meetings(room_name)
+  where room_name is not null;
+
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   member_id uuid not null references public.profiles(id) on delete cascade,
@@ -196,6 +226,19 @@ create table if not exists public.notifications (
   body text not null,
   link text,
   read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.birthday_notification_log (
+  member_id uuid not null references public.profiles(id) on delete cascade,
+  birthday_year integer not null,
+  created_at timestamptz not null default now(),
+  primary key(member_id, birthday_year)
+);
+
+create table if not exists public.newsletter_signups (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique check (email ~* '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'),
   created_at timestamptz not null default now()
 );
 
@@ -269,6 +312,58 @@ create or replace function public.set_updated_at()
 returns trigger language plpgsql
 as $$ begin new.updated_at = now(); return new; end; $$;
 
+create or replace function public.create_birthday_notifications()
+returns integer language plpgsql security definer
+set search_path = public
+as $$
+declare
+  birthday_member public.profiles%rowtype;
+  current_year integer := extract(year from current_date)::integer;
+  inserted_count integer := 0;
+begin
+  select * into birthday_member
+  from public.profiles
+  where id = auth.uid()
+    and membership_status = 'approved'
+    and birthday is not null
+    and extract(month from birthday) = extract(month from current_date)
+    and extract(day from birthday) = extract(day from current_date);
+
+  if not found then
+    return 0;
+  end if;
+
+  insert into public.birthday_notification_log(member_id, birthday_year)
+  values (birthday_member.id, current_year)
+  on conflict (member_id, birthday_year) do nothing;
+
+  if not found then
+    return 0;
+  end if;
+
+  insert into public.notifications(member_id, title, body, link)
+  select
+    p.id,
+    case
+      when p.id = birthday_member.id then 'Happy birthday!'
+      else 'APYM birthday celebration'
+    end,
+    case
+      when p.id = birthday_member.id then format('Happy birthday, %s! Your APYM community celebrates you today.', birthday_member.full_name)
+      else format('Today is %s''s birthday. Send a warm APYM birthday wish!', birthday_member.full_name)
+    end,
+    '/app/notifications'
+  from public.profiles p
+  where p.membership_status = 'approved';
+
+  get diagnostics inserted_count = row_count;
+  return inserted_count;
+end;
+$$;
+
+revoke all on function public.create_birthday_notifications() from public;
+grant execute on function public.create_birthday_notifications() to authenticated;
+
 -- Prevent a member from changing their own role or approval status via the API.
 create or replace function public.protect_profile_permissions()
 returns trigger language plpgsql security definer
@@ -315,6 +410,8 @@ alter table public.events enable row level security;
 alter table public.event_rsvps enable row level security;
 alter table public.meetings enable row level security;
 alter table public.notifications enable row level security;
+alter table public.birthday_notification_log enable row level security;
+alter table public.newsletter_signups enable row level security;
 alter table public.reports enable row level security;
 alter table public.audit_logs enable row level security;
 
@@ -397,6 +494,9 @@ create policy "admins manage meetings" on public.meetings for all using (public.
 create policy "members read own notifications" on public.notifications for select using (member_id=auth.uid() or public.is_apym_admin());
 create policy "members update own notifications" on public.notifications for update using (member_id=auth.uid()) with check (member_id=auth.uid());
 create policy "admins create notifications" on public.notifications for insert with check (public.is_apym_admin());
+create policy "members read own birthday notification log" on public.birthday_notification_log for select using (member_id=auth.uid() or public.is_apym_admin());
+create policy "public newsletter signup" on public.newsletter_signups for insert to anon, authenticated
+  with check (email ~* '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
 create policy "members submit reports" on public.reports for insert with check (reporter_id=auth.uid() and public.is_apym_approved());
 create policy "reporter or admin reads reports" on public.reports for select using (reporter_id=auth.uid() or public.is_apym_admin());
 create policy "admins manage reports" on public.reports for update using (public.is_apym_admin()) with check (public.is_apym_admin());

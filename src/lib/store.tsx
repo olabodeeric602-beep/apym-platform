@@ -6,7 +6,10 @@ import {
 	type ReactNode,
 } from 'react';
 
-import type { User as SupabaseUser } from '@supabase/supabase-js';
+import type {
+	SupabaseClient,
+	User as SupabaseUser,
+} from '@supabase/supabase-js';
 
 import { initialPosts } from './data';
 import type { Member, MembershipStatus, PlatformRole, Post } from './data';
@@ -29,6 +32,19 @@ type Store = {
 		chapter: string,
 	) => Promise<{ needsEmailConfirmation: boolean }>;
 
+	updateProfile: (values: {
+		name: string;
+		birthday: string;
+		bio: string;
+	}) => Promise<void>;
+
+	updateAccount: (values: {
+		email: string;
+		password: string;
+	}) => Promise<{ needsEmailConfirmation: boolean }>;
+
+	uploadAvatar: (file: File) => Promise<void>;
+
 	logout: () => Promise<void>;
 
 	theme: string;
@@ -39,6 +55,21 @@ type Store = {
 };
 
 const Ctx = createContext<Store | null>(null);
+
+function applyTheme(value: string) {
+	const root = document.documentElement;
+
+	if (/^#[0-9a-f]{6}$/i.test(value)) {
+		root.dataset.theme = 'custom';
+		root.style.setProperty('--accent', value);
+		root.style.setProperty('--accent-soft', `${value}20`);
+		return;
+	}
+
+	root.dataset.theme = value;
+	root.style.removeProperty('--accent');
+	root.style.removeProperty('--accent-soft');
+}
 
 function isValidRole(value: unknown): value is PlatformRole {
 	return (
@@ -70,6 +101,8 @@ function createMember(authUser: SupabaseUser): Member {
 		chapter: metadata.chapter || 'Abia',
 		membershipStatus: 'pending',
 		avatar: metadata.avatar_url || '',
+		birthday: metadata.birthday || null,
+		bio: metadata.bio || null,
 	};
 }
 
@@ -83,7 +116,7 @@ async function loadMemberProfile(authUser: SupabaseUser): Promise<Member> {
 	const { data, error } = await supabase
 		.from('profiles')
 		.select(
-			'id, full_name, email, role, chapter_label, avatar_url, membership_status',
+			'id, full_name, email, role, chapter_label, avatar_url, membership_status, birthday, bio',
 		)
 		.eq('id', authUser.id)
 		.maybeSingle();
@@ -108,7 +141,40 @@ async function loadMemberProfile(authUser: SupabaseUser): Promise<Member> {
 			? data.membership_status
 			: 'pending',
 		avatar: data.avatar_url || '',
+		birthday: data.birthday || null,
+		bio: data.bio || null,
 	};
+}
+
+async function checkBirthday(
+	client: SupabaseClient,
+	profile: Member,
+	setNotice: (message: string) => void,
+) {
+	if (!profile.birthday) return;
+
+	const birthday = new Date(`${profile.birthday}T00:00:00`);
+	const today = new Date();
+
+	if (
+		birthday.getMonth() !== today.getMonth() ||
+		birthday.getDate() !== today.getDate()
+	) {
+		return;
+	}
+
+	setNotice(
+		`Happy birthday, ${profile.name}! Your APYM community celebrates you today.`,
+	);
+
+	const { error } = await client.rpc('create_birthday_notifications');
+
+	if (error) {
+		console.warn(
+			'Birthday notification generation was unavailable:',
+			error,
+		);
+	}
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -129,6 +195,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 	);
 
 	const [notice, setNotice] = useState('');
+
+	useEffect(() => {
+		applyTheme(theme);
+	}, [theme]);
 
 	/**
 	 * Restore the saved session once when the application starts.
@@ -158,6 +228,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 					if (!mounted) return;
 
 					setUser(profile);
+
+					await checkBirthday(client, profile, setNotice);
 				} else {
 					setUser(null);
 				}
@@ -240,6 +312,119 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 		};
 	};
 
+	const updateProfile = async (values: {
+		name: string;
+		birthday: string;
+		bio: string;
+	}): Promise<void> => {
+		if (!supabaseReady || !supabase || !user) {
+			throw new Error('Your account is not ready to be updated.');
+		}
+
+		const cleanName = values.name.trim();
+		const cleanBio = values.bio.trim();
+
+		if (!cleanName) {
+			throw new Error('Please enter your full name.');
+		}
+
+		const { error } = await supabase
+			.from('profiles')
+			.update({
+				full_name: cleanName,
+				birthday: values.birthday || null,
+				bio: cleanBio || null,
+			})
+			.eq('id', user.id);
+
+		if (error) throw error;
+
+		const { error: authError } = await supabase.auth.updateUser({
+			data: { full_name: cleanName },
+		});
+
+		if (authError) throw authError;
+
+		setUser({
+			...user,
+			name: cleanName,
+			birthday: values.birthday || null,
+			bio: cleanBio || null,
+		});
+	};
+
+	const updateAccount = async (values: {
+		email: string;
+		password: string;
+	}): Promise<{ needsEmailConfirmation: boolean }> => {
+		if (!supabaseReady || !supabase || !user) {
+			throw new Error('Your account is not ready to be updated.');
+		}
+
+		const cleanEmail = values.email.trim().toLowerCase();
+		const attrs: { email?: string; password?: string } = {};
+
+		if (cleanEmail && cleanEmail !== user.email) {
+			attrs.email = cleanEmail;
+		}
+
+		if (values.password) {
+			if (values.password.length < 6) {
+				throw new Error('Your new password must be at least 6 characters.');
+			}
+
+			attrs.password = values.password;
+		}
+
+		if (!attrs.email && !attrs.password) {
+			throw new Error('Enter a new email address or password to update.');
+		}
+
+		const { error } = await supabase.auth.updateUser(attrs);
+
+		if (error) throw error;
+
+		return {
+			needsEmailConfirmation: Boolean(attrs.email),
+		};
+	};
+
+	const uploadAvatar = async (file: File): Promise<void> => {
+		if (!supabaseReady || !supabase || !user) {
+			throw new Error('Your account is not ready for avatar uploads.');
+		}
+
+		if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+			throw new Error('Please choose a JPEG, PNG or WebP image.');
+		}
+
+		if (file.size > 5 * 1024 * 1024) {
+			throw new Error('Your profile image must be smaller than 5 MB.');
+		}
+
+		const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-');
+		const path = `${user.id}/${Date.now()}-${safeName}`;
+
+		const { error: uploadError } = await supabase.storage
+			.from('apym-avatars')
+			.upload(path, file, {
+				cacheControl: '3600',
+				upsert: false,
+				contentType: file.type,
+			});
+
+		if (uploadError) throw uploadError;
+
+		const { error: profileError } = await supabase
+			.from('profiles')
+			.update({ avatar_url: path })
+			.eq('id', user.id);
+
+		if (profileError) throw profileError;
+
+		setUser({ ...user, avatar: path });
+	};
+
 	/**
 	 * Sign in and retrieve the verified database profile.
 	 */
@@ -267,6 +452,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 			const profile = await loadMemberProfile(data.user);
 
 			setUser(profile);
+			await checkBirthday(supabase, profile, setNotice);
 		} catch (error) {
 			setUser(null);
 			throw error;
@@ -305,6 +491,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
 	const setTheme = (value: string) => {
 		setThemeState(value);
+		applyTheme(value);
 
 		try {
 			localStorage.setItem('apym-theme', value);
@@ -330,6 +517,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 				setPosts,
 				login,
 				register,
+				updateProfile,
+				updateAccount,
+				uploadAvatar,
 				logout,
 				theme,
 				setTheme,

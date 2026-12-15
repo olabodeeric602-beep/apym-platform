@@ -112,6 +112,10 @@ router.post('/', authenticate, requireAdmin, async (req, res) => {
 		}
 
 		const roomName = `apym-${randomUUID()}`;
+		const resolvedChapterId =
+			access_level === 'chapter'
+				? chapter_id || req.apym!.user.chapter_id
+				: null;
 
 		const { data, error } = await req
 			.apym!.supabase.from('meetings')
@@ -123,7 +127,7 @@ router.post('/', authenticate, requireAdmin, async (req, res) => {
 						: null,
 				starts_at: startDate.toISOString(),
 				ends_at: ends_at ? new Date(ends_at).toISOString() : null,
-				chapter_id: chapter_id || null,
+				chapter_id: resolvedChapterId,
 				access_level: access_level || 'all_members',
 				room_name: roomName,
 				status: 'scheduled',

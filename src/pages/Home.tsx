@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
 	ArrowRight,
@@ -80,7 +80,43 @@ const values: {
 
 const otherChapters = ['Imo', 'Anambra', 'Lagos', 'Abuja', 'Ghana'];
 
+const rankLevels = [
+	{
+		name: 'Youth Observer',
+		description:
+			'Learn, listen and contribute to the movement’s conversations.',
+		level: '01',
+	},
+	{
+		name: 'Community Contributor',
+		description:
+			'Participate in projects, discussions and chapter activities.',
+		level: '02',
+	},
+	{
+		name: 'Chapter Delegate',
+		description:
+			'Represent members and coordinate meaningful local action.',
+		level: '03',
+	},
+	{
+		name: 'Executive Delegate',
+		description:
+			'Lead programmes and help shape the movement’s direction.',
+		level: '04',
+	},
+] as const;
+
+const impactStats = [
+	{ label: 'Members joined', value: 0 },
+	{ label: 'Active petitions', value: 0 },
+	{ label: 'Regions covered', value: 8 },
+	{ label: 'Youth bills drafted', value: 0 },
+] as const;
+
 export default function Home() {
+	const [rankIndex, setRankIndex] = useState(0);
+
 	useLayoutEffect(() => {
 		const media = gsap.matchMedia();
 
@@ -117,6 +153,26 @@ export default function Home() {
 					repeat: -1,
 					ease: 'none',
 				});
+
+				gsap.utils.toArray<HTMLElement>('.impact-number').forEach((element) => {
+					const value = Number(element.dataset.value || 0);
+
+					gsap.fromTo(
+						element,
+						{ innerText: 0 },
+						{
+							innerText: value,
+							duration: 1.4,
+							snap: { innerText: 1 },
+							ease: 'power2.out',
+							scrollTrigger: {
+								trigger: element,
+								start: 'top 90%',
+								once: true,
+							},
+						},
+					);
+				});
 			});
 
 			return () => ctx.revert();
@@ -140,9 +196,9 @@ export default function Home() {
 						</div>
 
 						<h1>
-							Young voices.
+							Empowering Youth,
 							<br />
-							<em>Meaningful</em> change.
+							<em>Reinventing</em> Governance.
 						</h1>
 
 						<p>
@@ -306,10 +362,85 @@ export default function Home() {
 						</p>
 					</div>
 
+					<div className='mission-pillars reveal'>
+						<article>
+							<span>01</span>
+							<h3>Transparency</h3>
+							<p>Clear information, accountable decisions and open dialogue.</p>
+						</article>
+						<article>
+							<span>02</span>
+							<h3>Youth representation</h3>
+							<p>Meaningful participation in decisions that shape the future.</p>
+						</article>
+						<article>
+							<span>03</span>
+							<h3>Actionable policies</h3>
+							<p>Ideas developed into practical, community-focused action.</p>
+						</article>
+					</div>
+
 					<div className='mission-foot'>
 						<span>UNITY IS OUR STRENGTH</span>
 						<span>IDEAS INTO ACTION</span>
 						<span>PROGRESS FOR ALL</span>
+					</div>
+				</section>
+
+				{/* ROLE & RANKING */}
+				<section
+					id='ranks'
+					className='section rank-section'
+				>
+					<div className='section-heading reveal'>
+						<div>
+							<div className='section-kicker'>03 — GROW WITH THE MOVEMENT</div>
+							<h2>
+								A path for
+								<br />
+								<span>purposeful leadership.</span>
+							</h2>
+						</div>
+						<p>
+							Members grow by learning, contributing, representing their
+							communities and taking responsibility for collective progress.
+						</p>
+					</div>
+
+					<div className='rank-preview reveal'>
+						<div className='rank-visual'>
+							<div
+								className='rank-badge'
+								style={{
+									transform: `rotateY(${rankIndex * 12}deg) rotateX(-8deg)`,
+								}}
+							>
+								<span>{rankLevels[rankIndex].level}</span>
+								<strong>{rankLevels[rankIndex].name}</strong>
+								<small>APYM LEADERSHIP PATH</small>
+							</div>
+						</div>
+
+						<div className='rank-copy'>
+							<span className='section-kicker'>
+								RANK {rankLevels[rankIndex].level}
+							</span>
+							<h3>{rankLevels[rankIndex].name}</h3>
+							<p>{rankLevels[rankIndex].description}</p>
+
+							<div className='rank-controls'>
+								{rankLevels.map((rank, index) => (
+									<button
+										key={rank.name}
+										className={rankIndex === index ? 'active' : ''}
+										onClick={() => setRankIndex(index)}
+										aria-label={`Preview ${rank.name}`}
+									>
+										{rank.level}
+									</button>
+								))}
+							</div>
+						</div>
 					</div>
 				</section>
 
@@ -437,6 +568,42 @@ export default function Home() {
 
 						{otherChapters.map((chapter) => (
 							<b key={chapter}>{chapter}</b>
+						))}
+					</div>
+				</section>
+
+				{/* IMPACT */}
+				<section className='impact-section'>
+					<div className='section-heading reveal'>
+						<div>
+							<div className='section-kicker'>LIVE PLATFORM INDICATORS</div>
+							<h2>
+								Measuring
+								<br />
+								<span>community momentum.</span>
+							</h2>
+						</div>
+						<p>
+							These indicators are connected to the platform’s live data model.
+							Current values remain zero until verified community records are
+							available.
+						</p>
+					</div>
+
+					<div className='impact-grid'>
+						{impactStats.map((stat) => (
+							<article
+								className='impact-card reveal'
+								key={stat.label}
+							>
+								<strong
+									className='impact-number'
+									data-value={stat.value}
+								>
+									0
+								</strong>
+								<span>{stat.label}</span>
+							</article>
 						))}
 					</div>
 				</section>
