@@ -1,10 +1,15 @@
 import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
+import { fileURLToPath } from 'node:url';
 import meetingsRouter from './routes/meetings.js';
 
-dotenv.config({ path: '../.env' });
-dotenv.config({ path: 'server.env' });
+dotenv.config({
+	path: fileURLToPath(new URL('../../.env', import.meta.url)),
+});
+dotenv.config({
+	path: fileURLToPath(new URL('../server.env', import.meta.url)),
+});
 
 process.env.SUPABASE_URL ||= process.env.VITE_SUPABASE_URL;
 
@@ -20,7 +25,10 @@ if (
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
-const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+const frontendUrl = (
+	process.env.FRONTEND_URL || 'http://localhost:5173'
+).replace(/\/$/, '');
+const distDir = fileURLToPath(new URL('../../dist/', import.meta.url));
 
 app.use(
 	cors({
@@ -42,11 +50,17 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/meetings', meetingsRouter);
 
-app.use((_req, res) => {
+app.use('/api', (_req, res) => {
 	res.status(404).json({ error: 'API endpoint not found.' });
 });
 
-app.listen(PORT, () => {
+app.use(express.static(distDir, { index: false }));
+
+app.get('*', (_req, res) => {
+	res.sendFile(`${distDir}/index.html`);
+});
+
+app.listen(PORT, '0.0.0.0', () => {
 	console.log(`APYM backend running at http://localhost:${PORT}`);
 	console.log(`Frontend allowed at ${frontendUrl}`);
 });

@@ -50,16 +50,55 @@ The SQL creates chapters, profiles, membership applications, position assignment
 - A trusted APYM administrator must review membership applications and approve members. Initial administrator promotion must be done deliberately by a trusted project owner in the Supabase SQL editor after verifying that person's identity. Do not make the first registrant an administrator automatically.
 - The SQL policies protect member-only content, applications, admin operations, leadership meeting links and private media. Review these policies with APYM leadership before real member data is entered.
 - Collect personal information such as birthday, marital status and photos only when necessary, explain its purpose, and do not expose it in public member listings.
-- Live video calls are not hosted by Supabase. The meetings table stores authorized meeting links; use a suitable meeting provider and do not publish private meeting links publicly.
-- Birthday-wide notifications, email delivery, realtime subscriptions, moderation workflows and server-side scheduled jobs need a trusted server/Edge Function or scheduled service. They are not automatically delivered merely because the tables exist.
+- Live meetings are hosted by LiveKit. The Express API verifies the member
+  session and issues short-lived room tokens; the LiveKit API secret remains
+  server-only.
+- Birthday-wide notifications, email delivery, realtime subscriptions,
+  moderation workflows and server-side scheduled jobs need trusted server or
+  scheduled services. They are not automatically delivered merely because the
+  database tables exist.
 
 ## Current application status
 
-This is the complete database foundation and a connected frontend scaffold, not a claim that every portal screen has already been converted from local demo interactions into production database operations. Feed persistence, application review UI, admin management UI, file upload flows, birthday notification jobs, email delivery and live meeting integrations still need to be connected and tested against the real project. The organization's final rank/office permissions also need leadership approval before being enforced.
+The public site and member portal are connected to the Supabase database for
+authentication, profiles, posts, groups, proposals, events, notifications,
+avatar storage and LiveKit meeting authorization. Application review,
+moderation workflows, email delivery and scheduled birthday jobs require
+additional trusted administrative or scheduled services. The organization's
+final rank and office permissions also need leadership approval before they
+are enforced.
 
-## Deployment
+## One-host deployment
 
-Deploy this single Vite project to one hosting project. Configure the same environment variables in the host and add the deployed domain to Supabase Auth redirect URLs. Configure SPA fallback to `index.html` for routes such as `/app/feed`.
+The repository is configured for a single Node web service that serves both
+the compiled React application and the `/api` meeting endpoints.
+
+For Render:
+
+1. Create a new Blueprint from the repository.
+2. Render will read `render.yaml`.
+3. Provide the Supabase, frontend domain and LiveKit values requested by the
+   Blueprint.
+4. Set `FRONTEND_URL` to the exact deployed URL, without a trailing slash.
+5. Keep `VITE_API_URL=/api` for the same-origin production API.
+6. Deploy and verify `/api/health`.
+
+The deployment build runs:
+
+```bash
+npm ci --include=dev
+npm run deploy:build
+```
+
+The deployment start command runs:
+
+```bash
+npm run deploy:start
+```
+
+The Express server serves `dist/index.html` for frontend routes and keeps
+unknown `/api` paths as JSON errors. Configure the deployed domain in Supabase
+Authentication redirect URLs.
 
 ## Content review before launch
 

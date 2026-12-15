@@ -4,3 +4,4 @@ dist/
 .env.*
 !.env.example
 server/server.env
+server/dist/
