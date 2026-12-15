@@ -24,9 +24,11 @@ external meeting link.
 1. Create a LiveKit Cloud project or self-hosted LiveKit deployment.
 2. In `server/server.env`, set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and
    `LIVEKIT_API_SECRET`. Never expose the API secret in the frontend `.env`.
-3. Start the meeting API from the `server` folder with `npm run dev`.
-4. Start the frontend with `npm run dev`.
-5. An administrator schedules a meeting, starts it, and approved members join
+3. Run `npm --prefix server run validate-livekit`. The command must print
+   `LiveKit credentials validated successfully.` before deployment.
+4. Start the meeting API from the `server` folder with `npm run dev`.
+5. Start the frontend with `npm run dev`.
+6. An administrator schedules a meeting, starts it, and approved members join
    the in-app LiveKit room according to the selected access level.
 
 The meeting API verifies the Supabase session and profile before issuing a

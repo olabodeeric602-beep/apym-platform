@@ -7,7 +7,8 @@
 		"dev": "tsx watch src/index.ts",
 		"build": "tsc",
 		"start": "node dist/index.js",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"validate-livekit": "tsx src/validate-livekit.ts"
 	},
 	"dependencies": {
 		"@supabase/supabase-js": "^2.49.1",
