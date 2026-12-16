@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
 	Bell,
@@ -36,9 +36,23 @@ export default function AppShell() {
 	const [open, setOpen] = useState(false);
 	const nav = useNavigate();
 
+	useEffect(() => {
+		if (!open) return;
+
+		function closeOnEscape(event: KeyboardEvent) {
+			if (event.key === 'Escape') setOpen(false);
+		}
+
+		window.addEventListener('keydown', closeOnEscape);
+		return () => window.removeEventListener('keydown', closeOnEscape);
+	}, [open]);
+
 	return (
 		<div className='app-shell'>
-			<aside className={open ? 'sidebar open' : 'sidebar'}>
+			<aside
+				className={open ? 'sidebar open' : 'sidebar'}
+				id='app-navigation'
+			>
 				<div className='app-brand'>
 					<img
 						src='/images/apym-logo.png'
@@ -115,9 +129,11 @@ export default function AppShell() {
 					<button
 						className='mobile-toggle'
 						onClick={() => setOpen(!open)}
-						aria-label='Open navigation'
+						aria-label={open ? 'Close navigation' : 'Open navigation'}
+						aria-expanded={open}
+						aria-controls='app-navigation'
 					>
-						<Menu />
+						{open ? <X /> : <Menu />}
 					</button>
 
 					<div className='top-search'>
@@ -151,6 +167,46 @@ export default function AppShell() {
 					<Outlet />
 				</div>
 			</div>
+
+			{open && (
+				<button
+					className='sidebar-backdrop'
+					onClick={() => setOpen(false)}
+					aria-label='Close navigation'
+				/>
+			)}
+
+			<nav
+				className='app-mobile-nav'
+				aria-label='Main navigation'
+			>
+				{navItems.slice(0, 4).map(([label, path]) => (
+					<NavLink
+						end={path === '/app'}
+						className={({ isActive }) =>
+							isActive ? 'app-mobile-link active' : 'app-mobile-link'
+						}
+						to={path}
+						key={path}
+					>
+						<span>{iconFor(label)}</span>
+						{label === 'Overview'
+							? 'Home'
+							: label === 'Community feed'
+								? 'Feed'
+								: label}
+					</NavLink>
+				))}
+				<button
+					className={open ? 'app-mobile-link active' : 'app-mobile-link'}
+					onClick={() => setOpen(!open)}
+					aria-expanded={open}
+					aria-controls='app-navigation'
+				>
+					<Menu size={17} />
+					More
+				</button>
+			</nav>
 		</div>
 	);
 }
