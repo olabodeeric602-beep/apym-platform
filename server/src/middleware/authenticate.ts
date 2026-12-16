@@ -37,7 +37,9 @@ export async function authenticate(
 		const token = authorization.slice(7);
 
 		const url = process.env.SUPABASE_URL;
-		const key = process.env.SUPABASE_ANON_KEY;
+		const key =
+			process.env.SUPABASE_SECRET_KEY ||
+			process.env.SUPABASE_ANON_KEY;
 
 		if (!url || !key) {
 			res

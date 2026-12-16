@@ -16,6 +16,11 @@ The local `.env` file is already configured for the Supabase project supplied by
 Set `VITE_API_URL` to the meeting API URL. For local development this is
 `http://localhost:5000/api`.
 
+For the browser frontend, use the Supabase publishable key in
+`VITE_SUPABASE_PUBLISHABLE_KEY`. For the server, use the Supabase secret key in
+`SUPABASE_SECRET_KEY`. The server secret key must never be placed in a `VITE_`
+environment variable or committed to Git.
+
 ## Run LiveKit meetings
 
 The active meeting page uses LiveKit rooms inside APYM. It does not open an
