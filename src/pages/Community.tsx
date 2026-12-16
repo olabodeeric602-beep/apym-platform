@@ -17,12 +17,15 @@ import {
 	LogOut,
 	Loader2,
 	Lock,
+	Moon,
 	RefreshCw,
+	Sun,
 } from 'lucide-react';
 
 import { useStore } from '../lib/store';
 import { chapters } from '../lib/data';
 import { supabase } from '../lib/supabase';
+import Avatar from '../components/Avatar';
 
 type Profile = {
 	id: string;
@@ -443,7 +446,11 @@ export function Feed() {
 			<div className='feed-layout'>
 				<section>
 					<div className='compose panel'>
-						<div className='post-avatar'>{user?.name?.[0] || 'M'}</div>
+						<Avatar
+							className='post-avatar'
+							imagePath={user?.avatar}
+							name={user?.name || 'APYM member'}
+						/>
 
 						<div className='compose-body'>
 							<textarea
@@ -494,9 +501,11 @@ export function Feed() {
 									key={post.id}
 								>
 									<div className='post-author'>
-										<div className='post-avatar'>
-											{post.author?.full_name?.[0] || 'M'}
-										</div>
+										<Avatar
+											className='post-avatar'
+											imagePath={post.author?.avatar_url}
+											name={post.author?.full_name || 'APYM member'}
+										/>
 
 										<div>
 											<b>{post.author?.full_name || 'APYM Member'}</b>
@@ -545,9 +554,16 @@ export function Feed() {
 													className='comment-item'
 													key={comment.id}
 												>
-													<b>{comment.author?.full_name || 'APYM Member'}</b>
-													<p>{comment.content}</p>
-													<small>{formatDate(comment.created_at)}</small>
+													<Avatar
+														className='comment-avatar'
+														imagePath={comment.author?.avatar_url}
+														name={comment.author?.full_name || 'APYM member'}
+													/>
+													<div>
+														<b>{comment.author?.full_name || 'APYM Member'}</b>
+														<p>{comment.content}</p>
+														<small>{formatDate(comment.created_at)}</small>
+													</div>
 												</div>
 											))}
 
@@ -1779,7 +1795,11 @@ export function Members() {
 							className='panel member-card'
 							key={member.id}
 						>
-							<div className='member-avatar'>{member.full_name[0]}</div>
+							<Avatar
+								className='member-avatar'
+								imagePath={member.avatar_url}
+								name={member.full_name}
+							/>
 							<h3>{member.full_name}</h3>
 							<p>{member.chapter_label || 'APYM member'}</p>
 							<span>{member.role.replace('_', ' ')}</span>
@@ -1889,7 +1909,7 @@ export function Notifications() {
 }
 
 export function Settings() {
-	const { theme, setTheme, user } = useStore();
+	const { theme, setTheme, colorMode, setColorMode, user } = useStore();
 
 	return (
 		<>
@@ -1903,8 +1923,26 @@ export function Settings() {
 				<section className='panel settings-card'>
 					<h3>Appearance</h3>
 					<p>
-						Choose an interface accent. Your preference is saved on this device.
+						Choose a colour theme and interface accent. Preferences are saved on
+						this device.
 					</p>
+
+					<button
+						type='button'
+						className='color-mode-toggle'
+						role='switch'
+						aria-checked={colorMode === 'dark'}
+						aria-label='Dark mode'
+						onClick={() =>
+							setColorMode(colorMode === 'dark' ? 'light' : 'dark')
+						}
+					>
+						<span className='color-mode-track'>
+							<i />
+						</span>
+						<span>{colorMode === 'dark' ? 'Dark mode on' : 'Light mode on'}</span>
+						{colorMode === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
+					</button>
 
 					<div className='theme-options'>
 						{[
@@ -1917,6 +1955,7 @@ export function Settings() {
 								className={
 									theme === value ? 'theme-choice selected' : 'theme-choice'
 								}
+								aria-pressed={theme === value}
 								key={value}
 								onClick={() => setTheme(value)}
 							>
@@ -1930,6 +1969,7 @@ export function Settings() {
 						<span>Custom accent</span>
 						<input
 							type='color'
+							aria-label='Choose a custom accent colour'
 							value={/^#[0-9a-f]{6}$/i.test(theme) ? theme : '#10b981'}
 							onChange={(event) => setTheme(event.target.value)}
 						/>

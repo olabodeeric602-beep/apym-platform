@@ -7,8 +7,8 @@ import {
 	UserRound,
 } from 'lucide-react';
 
+import Avatar from '../components/Avatar';
 import { useStore } from '../lib/store';
-import { supabase } from '../lib/supabase';
 
 export default function Profile() {
 	const { user, updateProfile, updateAccount, uploadAvatar, notify } =
@@ -19,7 +19,6 @@ export default function Profile() {
 	const [bio, setBio] = useState(user?.bio || '');
 	const [email, setEmail] = useState(user?.email || '');
 	const [password, setPassword] = useState('');
-	const [avatarUrl, setAvatarUrl] = useState('');
 	const [savingProfile, setSavingProfile] = useState(false);
 	const [savingAccount, setSavingAccount] = useState(false);
 	const [uploading, setUploading] = useState(false);
@@ -31,36 +30,6 @@ export default function Profile() {
 		setBio(user?.bio || '');
 		setEmail(user?.email || '');
 	}, [user]);
-
-	useEffect(() => {
-		let active = true;
-
-		async function resolveAvatar() {
-			if (!supabase || !user?.avatar) {
-				setAvatarUrl('');
-				return;
-			}
-
-			const { data, error: signedUrlError } = await supabase.storage
-				.from('apym-avatars')
-				.createSignedUrl(user.avatar, 3600);
-
-			if (!active) return;
-
-			if (signedUrlError) {
-				console.warn('Unable to resolve the profile image:', signedUrlError);
-				setAvatarUrl('');
-			} else {
-				setAvatarUrl(data.signedUrl);
-			}
-		}
-
-		void resolveAvatar();
-
-		return () => {
-			active = false;
-		};
-	}, [user?.avatar]);
 
 	async function saveProfile(event: FormEvent) {
 		event.preventDefault();
@@ -148,14 +117,11 @@ export default function Profile() {
 			<div className='profile-layout'>
 				<section className='panel profile-summary'>
 					<div className='profile-photo'>
-						{avatarUrl ? (
-							<img
-								src={avatarUrl}
-								alt={user?.name || 'APYM member'}
-							/>
-						) : (
-							<UserRound />
-						)}
+						<Avatar
+							className='profile-photo-avatar'
+							imagePath={user?.avatar}
+							name={user?.name || 'APYM member'}
+						/>
 
 						<label>
 							<input

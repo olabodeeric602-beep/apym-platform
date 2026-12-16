@@ -714,6 +714,239 @@
 	}
 }
 
+.user-avatar img,
+.post-avatar img,
+.member-avatar img,
+.comment-avatar img,
+.profile-photo-avatar img {
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+	object-fit: cover;
+}
+
+.profile-photo-avatar {
+	display: grid;
+	width: 100%;
+	height: 100%;
+	place-items: center;
+	border-radius: inherit;
+	background: #e4f3ec;
+	color: #15946b;
+	font-size: 40px;
+	font-weight: 700;
+}
+
+.comment-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 9px;
+	padding: 10px 0;
+}
+
+.comment-avatar {
+	display: grid;
+	width: 30px;
+	height: 30px;
+	flex: 0 0 30px;
+	place-items: center;
+	overflow: hidden;
+	border-radius: 50%;
+	background: #dff2e9;
+	color: #148b65;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.comment-item > div {
+	min-width: 0;
+}
+
+.comment-item b {
+	font-size: 10px;
+}
+
+.comment-item p {
+	margin: 3px 0;
+	font-size: 11px;
+}
+
+.comment-item small {
+	color: #8b9998;
+	font-size: 9px;
+}
+
+.color-mode-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: 10px;
+	padding: 8px 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.color-mode-track {
+	position: relative;
+	width: 38px;
+	height: 22px;
+	border-radius: 12px;
+	background: #b7c3be;
+	transition: background 0.2s ease;
+}
+
+.color-mode-track i {
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: #fff;
+	transition: transform 0.2s ease;
+}
+
+.color-mode-toggle[aria-checked='true'] .color-mode-track {
+	background: var(--accent);
+}
+
+.color-mode-toggle[aria-checked='true'] .color-mode-track i {
+	transform: translateX(16px);
+}
+
+.app-shell .section-kicker,
+.app-shell .panel-head > a,
+.app-shell .comment-box button,
+.app-shell .profile-form-heading > svg,
+.app-shell .empty-state svg,
+.app-shell .privacy-note > svg,
+.app-shell .event-form > svg,
+.app-shell .proposal-form > svg,
+.app-shell .notification-list > div > svg,
+.app-shell .group-card > span,
+.app-shell .idea-card > span {
+	color: var(--accent);
+}
+
+.app-shell .side-link:hover,
+.app-shell .side-link.active {
+	background: color-mix(in srgb, var(--accent) 20%, #091727);
+	color: var(--accent);
+}
+
+.app-shell .theme-choice.selected {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 10%, #fff);
+}
+
+.app-shell .swatch:not(.blue):not(.violet):not(.amber) {
+	background: var(--accent);
+}
+
+:root[data-color-mode='dark'] .app-shell {
+	background: #111b22;
+	color: #e7efec;
+}
+
+:root[data-color-mode='dark'] .app-shell .app-topbar,
+:root[data-color-mode='dark'] .app-shell .panel:not(.quick-panel),
+:root[data-color-mode='dark'] .app-shell .stat-card {
+	border-color: #2a3942;
+	background-color: #19262e;
+	color: #e7efec;
+}
+
+:root[data-color-mode='dark'] .app-shell .app-topbar {
+	border-bottom-color: #2a3942;
+}
+
+:root[data-color-mode='dark'] .app-shell h1,
+:root[data-color-mode='dark'] .app-shell h2,
+:root[data-color-mode='dark'] .app-shell h3,
+:root[data-color-mode='dark'] .app-shell .stat-card strong,
+:root[data-color-mode='dark'] .app-shell .stat-card > span,
+:root[data-color-mode='dark'] .app-shell .profile-detail b,
+:root[data-color-mode='dark'] .app-shell .notification-list b,
+:root[data-color-mode='dark'] .app-shell .member-card h3 {
+	color: #e7efec;
+}
+
+:root[data-color-mode='dark'] .app-shell p,
+:root[data-color-mode='dark'] .app-shell .stat-card > small,
+:root[data-color-mode='dark'] .app-shell .profile-detail small,
+:root[data-color-mode='dark'] .app-shell .settings-card > p,
+:root[data-color-mode='dark'] .app-shell .profile-form-heading p,
+:root[data-color-mode='dark'] .app-shell .profile-summary > p,
+:root[data-color-mode='dark'] .app-shell .post-preview small,
+:root[data-color-mode='dark'] .app-shell .post-author small,
+:root[data-color-mode='dark'] .app-shell .member-card p,
+:root[data-color-mode='dark'] .app-shell .notification-list small,
+:root[data-color-mode='dark'] .app-shell .notification-list time,
+:root[data-color-mode='dark'] .app-shell .feed-copy {
+	color: #a9b8b7;
+}
+
+:root[data-color-mode='dark'] .app-shell .app-topbar .top-actions > button,
+:root[data-color-mode='dark'] .app-shell .app-topbar > .mobile-toggle {
+	color: #d3e0dc;
+}
+
+:root[data-color-mode='dark'] .app-shell input,
+:root[data-color-mode='dark'] .app-shell textarea,
+:root[data-color-mode='dark'] .app-shell select,
+:root[data-color-mode='dark'] .app-shell .top-search {
+	border-color: #34454e;
+	background-color: #121d24;
+	color: #e7efec;
+}
+
+:root[data-color-mode='dark'] .app-shell input::placeholder,
+:root[data-color-mode='dark'] .app-shell textarea::placeholder {
+	color: #859693;
+}
+
+:root[data-color-mode='dark'] .app-shell .post-preview,
+:root[data-color-mode='dark'] .app-shell .feed-actions,
+:root[data-color-mode='dark'] .app-shell .profile-detail,
+:root[data-color-mode='dark'] .app-shell .notification-list > div {
+	border-color: #2a3942;
+}
+
+:root[data-color-mode='dark'] .app-shell .post-avatar,
+:root[data-color-mode='dark'] .app-shell .member-avatar,
+:root[data-color-mode='dark'] .app-shell .comment-avatar,
+:root[data-color-mode='dark'] .app-shell .profile-photo-avatar {
+	background-color: #263b3b;
+	color: #b8f4dc;
+}
+
+:root[data-color-mode='dark'] .app-shell .theme-choice {
+	border-color: #34454e;
+	background-color: #121d24;
+	color: #e7efec;
+}
+
+:root[data-color-mode='dark'] .app-shell .theme-choice.selected {
+	border-color: var(--accent);
+	background-color: color-mix(in srgb, var(--accent) 16%, #121d24);
+}
+
+:root[data-color-mode='dark'] .app-shell .app-mobile-nav {
+	border-color: #2a3942;
+	background: #19262e;
+}
+
+:root[data-color-mode='dark'] .app-shell .app-mobile-link {
+	color: #a9b8b7;
+}
+
+:root[data-color-mode='dark'] .app-shell .app-mobile-link.active {
+	color: var(--accent);
+}
+
 .proposal-votes {
 	display: flex;
 	flex-wrap: wrap;

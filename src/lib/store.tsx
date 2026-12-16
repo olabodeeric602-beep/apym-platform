@@ -49,6 +49,8 @@ type Store = {
 
 	theme: string;
 	setTheme: (value: string) => void;
+	colorMode: 'light' | 'dark';
+	setColorMode: (value: 'light' | 'dark') => void;
 
 	notify: (message: string) => void;
 	notice: string;
@@ -193,12 +195,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 	const [theme, setThemeState] = useState(
 		() => localStorage.getItem('apym-theme') || 'green',
 	);
+	const [colorMode, setColorModeState] = useState<'light' | 'dark'>(
+		() => (localStorage.getItem('apym-color-mode') === 'dark' ? 'dark' : 'light'),
+	);
 
 	const [notice, setNotice] = useState('');
 
 	useEffect(() => {
 		applyTheme(theme);
 	}, [theme]);
+
+	useEffect(() => {
+		document.documentElement.dataset.colorMode = colorMode;
+	}, [colorMode]);
 
 	/**
 	 * Restore the saved session once when the application starts.
@@ -500,6 +509,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 		}
 	};
 
+	const setColorMode = (value: 'light' | 'dark') => {
+		setColorModeState(value);
+		document.documentElement.dataset.colorMode = value;
+
+		try {
+			localStorage.setItem('apym-color-mode', value);
+		} catch (error) {
+			console.error('Unable to save color mode:', error);
+		}
+	};
+
 	const notify = (message: string) => {
 		setNotice(message);
 
@@ -523,6 +543,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 				logout,
 				theme,
 				setTheme,
+				colorMode,
+				setColorMode,
 				notify,
 				notice,
 			}}

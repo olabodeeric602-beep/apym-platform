@@ -10,6 +10,7 @@ import {
 	X,
 } from 'lucide-react';
 
+import Avatar from './Avatar';
 import { navItems } from '../lib/data';
 import { useStore } from '../lib/store';
 
@@ -112,7 +113,11 @@ export default function AppShell() {
 						className='user-mini'
 						onClick={() => nav('/app/profile')}
 					>
-						<div className='user-avatar'>{user?.name?.[0] || 'M'}</div>
+						<Avatar
+							className='user-avatar'
+							imagePath={user?.avatar}
+							name={user?.name || 'APYM member'}
+						/>
 						<span>
 							<b>{user?.name}</b>
 							<small>
@@ -154,11 +159,14 @@ export default function AppShell() {
 							<i />
 						</button>
 						<button
-							className='user-avatar'
 							onClick={() => nav('/app/profile')}
 							aria-label='Open profile'
 						>
-							{user?.name?.[0] || 'M'}
+							<Avatar
+								className='user-avatar'
+								imagePath={user?.avatar}
+								name={user?.name || 'APYM member'}
+							/>
 						</button>
 					</div>
 				</header>
