@@ -13,6 +13,7 @@ import {
 	ShieldCheck,
 	LockKeyhole,
 	X,
+	Trash2,
 } from 'lucide-react';
 
 import {
@@ -134,6 +135,7 @@ function MeetingCard({
 	onStart,
 	onEnd,
 	onJoin,
+	onDelete,
 }: {
 	meeting: Meeting;
 	admin: boolean;
@@ -141,6 +143,7 @@ function MeetingCard({
 	onStart: (meeting: Meeting) => void;
 	onEnd: (meeting: Meeting) => void;
 	onJoin: (meeting: Meeting) => void;
+	onDelete: (meeting: Meeting) => void;
 }) {
 	const isBusy = busy === meeting.id;
 
@@ -234,6 +237,26 @@ function MeetingCard({
 							End meeting
 						</button>
 					)}
+
+					{admin &&
+						(meeting.status === 'ended' ||
+							meeting.status === 'cancelled') && (
+							<button
+								className='meeting-button meeting-button-danger'
+								onClick={() => onDelete(meeting)}
+								disabled={isBusy || !!busy}
+							>
+								{isBusy ? (
+									<Loader2
+										className='spin'
+										size={16}
+									/>
+								) : (
+									<Trash2 size={15} />
+								)}
+								Delete record
+							</button>
+						)}
 
 					{meeting.status === 'scheduled' && !admin && (
 						<span className='meeting-wait-label'>
@@ -387,6 +410,28 @@ export default function Meetings() {
 			await loadMeetings();
 		} catch (endError) {
 			notify(getErrorMessage(endError));
+		} finally {
+			setBusy(null);
+		}
+	};
+
+	const handleDelete = async (meeting: Meeting) => {
+		if (!admin) return;
+
+		const confirmed = window.confirm(
+			`Delete "${meeting.title}" permanently? This removes it from Past Meetings and cannot be undone.`,
+		);
+
+		if (!confirmed) return;
+
+		setBusy(meeting.id);
+
+		try {
+			await apiRequest(`/meetings/${meeting.id}`, 'DELETE');
+			notify('Past meeting deleted.');
+			await loadMeetings();
+		} catch (deleteError) {
+			notify(getErrorMessage(deleteError));
 		} finally {
 			setBusy(null);
 		}
@@ -725,6 +770,7 @@ export default function Meetings() {
 										onStart={handleStart}
 										onEnd={handleEnd}
 										onJoin={handleJoin}
+										onDelete={handleDelete}
 									/>
 								))}
 							</div>
@@ -761,6 +807,7 @@ export default function Meetings() {
 										onStart={handleStart}
 										onEnd={handleEnd}
 										onJoin={handleJoin}
+										onDelete={handleDelete}
 									/>
 								))}
 							</div>
@@ -795,6 +842,7 @@ export default function Meetings() {
 										onStart={handleStart}
 										onEnd={handleEnd}
 										onJoin={handleJoin}
+										onDelete={handleDelete}
 									/>
 								))}
 							</div>

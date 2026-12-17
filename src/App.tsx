@@ -171,6 +171,11 @@ function AppRoutes() {
 						/>
 
 						<Route
+							path='profile/:id'
+							element={<Profile />}
+						/>
+
+						<Route
 							path='developer'
 							element={<Developer />}
 						/>

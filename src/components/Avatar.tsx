@@ -6,9 +6,10 @@ type AvatarProps = {
 	imagePath?: string | null;
 	name: string;
 	className: string;
+	onClick?: () => void;
 };
 
-export default function Avatar({ imagePath, name, className }: AvatarProps) {
+export default function Avatar({ imagePath, name, className, onClick }: AvatarProps) {
 	const [imageUrl, setImageUrl] = useState('');
 
 	useEffect(() => {
@@ -42,9 +43,21 @@ export default function Avatar({ imagePath, name, className }: AvatarProps) {
 
 	return (
 		<span
-			className={className}
-			role='img'
+			className={`${className}${onClick ? ' avatar-clickable' : ''}`}
+			role={onClick ? 'button' : 'img'}
+			tabIndex={onClick ? 0 : undefined}
 			aria-label={`${name}'s profile picture`}
+			onClick={onClick}
+			onKeyDown={
+				onClick
+					? (event) => {
+							if (event.key === 'Enter' || event.key === ' ') {
+								event.preventDefault();
+								onClick();
+							}
+						}
+					: undefined
+			}
 		>
 			{imageUrl ? <img src={imageUrl} alt='' /> : name.trim()[0] || 'M'}
 		</span>

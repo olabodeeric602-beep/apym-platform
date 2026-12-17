@@ -11,12 +11,29 @@ import {
 import Avatar from '../components/Avatar';
 import { useStore } from '../lib/store';
 import { isPlatformAdmin } from '../lib/data';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+
+type PublicProfile = {
+	id: string;
+	full_name: string;
+	role: string;
+	chapter_label: string | null;
+	avatar_url: string | null;
+	membership_status: string;
+	birthday: string | null;
+	bio: string | null;
+};
 
 export default function Profile() {
 	const { user, updateProfile, updateAccount, uploadAvatar, notify } =
 		useStore();
 	const nav = useNavigate();
+	const { id: routeMemberId } = useParams();
+	const isPublicView =
+		Boolean(routeMemberId) && routeMemberId !== user?.id;
+	const [publicProfile, setPublicProfile] = useState<PublicProfile | null>(null);
+	const [publicLoading, setPublicLoading] = useState(isPublicView);
 
 	const [name, setName] = useState(user?.name || '');
 	const [birthday, setBirthday] = useState(user?.birthday || '');
@@ -27,6 +44,44 @@ export default function Profile() {
 	const [savingAccount, setSavingAccount] = useState(false);
 	const [uploading, setUploading] = useState(false);
 	const [error, setError] = useState('');
+
+	useEffect(() => {
+		if (!isPublicView || !routeMemberId || !supabase) {
+			setPublicLoading(false);
+			return;
+		}
+
+		const client = supabase;
+		let active = true;
+
+		async function loadPublicProfile() {
+			setPublicLoading(true);
+			setError('');
+
+			const { data, error: profileError } = await client
+				.from('profiles')
+				.select(
+					'id, full_name, role, chapter_label, avatar_url, membership_status, birthday, bio',
+				)
+				.eq('id', routeMemberId)
+				.maybeSingle();
+
+			if (!active) return;
+
+			if (profileError) {
+				setError(profileError.message);
+			} else {
+				setPublicProfile((data as PublicProfile | null) || null);
+			}
+			setPublicLoading(false);
+		}
+
+		void loadPublicProfile();
+
+		return () => {
+			active = false;
+		};
+	}, [isPublicView, routeMemberId]);
 
 	useEffect(() => {
 		setName(user?.name || '');
@@ -99,6 +154,81 @@ export default function Profile() {
 			setUploading(false);
 			event.target.value = '';
 		}
+	}
+
+	if (isPublicView) {
+		return (
+			<>
+				<div className='page-heading'>
+					<span className='section-kicker'>MEMBER PROFILE</span>
+					<h1>{publicProfile?.full_name || 'APYM member'}</h1>
+					<p>Community profile</p>
+				</div>
+
+				{error && (
+					<div className='panel form-error-panel' role='alert'>
+						{error}
+					</div>
+				)}
+
+				{publicLoading ? (
+					<div className='panel empty-state'>
+						<Loader2 className='spin' />
+						<h3>Loading profile</h3>
+					</div>
+				) : publicProfile ? (
+					<div className='profile-layout public-profile-layout'>
+						<section className='panel profile-summary'>
+							<div className='profile-photo'>
+								<Avatar
+									className='profile-photo-avatar'
+									imagePath={publicProfile.avatar_url}
+									name={publicProfile.full_name}
+								/>
+							</div>
+							<h2>{publicProfile.full_name}</h2>
+							<p>{publicProfile.chapter_label || 'APYM member'}</p>
+							<span className='profile-role'>
+								{publicProfile.role.replace('_', ' ')}
+							</span>
+							<div className='profile-summary-details'>
+								<span>
+									<small>MEMBERSHIP</small>
+									<b>{publicProfile.membership_status}</b>
+								</span>
+								<span>
+									<small>CHAPTER</small>
+									<b>{publicProfile.chapter_label || 'APYM'}</b>
+								</span>
+							</div>
+						</section>
+
+						<section className='panel profile-form public-profile-details'>
+							<div className='profile-form-heading'>
+								<UserRound />
+								<div>
+									<h2>About</h2>
+									<p>Public APYM profile information.</p>
+								</div>
+							</div>
+							<div className='public-profile-bio'>
+								<small>BIO</small>
+								<p>
+									{publicProfile.bio ||
+										'This member has not added a bio yet.'}
+								</p>
+							</div>
+						</section>
+					</div>
+				) : (
+					<div className='panel empty-state'>
+						<UserRound />
+						<h3>Profile unavailable</h3>
+						<p>This member profile could not be found.</p>
+					</div>
+				)}
+			</>
+		);
 	}
 
 	return (

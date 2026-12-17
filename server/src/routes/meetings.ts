@@ -280,6 +280,63 @@ router.post('/:id/end', authenticate, requireAdmin, async (req, res) => {
 	}
 });
 
+// Delete a past meeting record. Admin only.
+router.delete('/:id', authenticate, requireAdmin, async (req, res) => {
+	try {
+		const client = req.apym!.supabase;
+
+		const { data: meeting, error: findError } = await client
+			.from('meetings')
+			.select('id, room_name, status')
+			.eq('id', req.params.id)
+			.maybeSingle();
+
+		if (findError) throw findError;
+
+		if (!meeting) {
+			res.status(404).json({ error: 'Meeting not found.' });
+			return;
+		}
+
+		if (meeting.status !== 'ended' && meeting.status !== 'cancelled') {
+			res.status(409).json({
+				error: 'Only past or cancelled meetings can be deleted.',
+			});
+			return;
+		}
+
+		const { data, error } = await client
+			.from('meetings')
+			.delete()
+			.eq('id', meeting.id)
+			.in('status', ['ended', 'cancelled'])
+			.select('id')
+			.maybeSingle();
+
+		if (error) throw error;
+
+		if (!data) {
+			res.status(409).json({
+				error: 'This meeting has already changed. Refresh and try again.',
+			});
+			return;
+		}
+
+		if (meeting.room_name) {
+			await getRoomService()
+				.deleteRoom(meeting.room_name)
+				.catch((roomError) => {
+					console.error('LiveKit room cleanup error:', roomError);
+				});
+		}
+
+		res.json({ message: 'Past meeting deleted.' });
+	} catch (error) {
+		console.error('Delete meeting error:', error);
+		res.status(500).json({ error: 'Unable to delete past meeting.' });
+	}
+});
+
 // Generate a short-lived LiveKit token for an authorised member.
 router.post('/:id/token', authenticate, async (req, res) => {
 	try {

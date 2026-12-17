@@ -100,10 +100,21 @@ create table if not exists public.comments (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts(id) on delete cascade,
   author_id uuid not null references public.profiles(id) on delete cascade,
+  parent_comment_id uuid references public.comments(id) on delete cascade,
   content text not null check (length(trim(content)) between 1 and 4000),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create table if not exists public.comment_likes (
+  comment_id uuid not null references public.comments(id) on delete cascade,
+  member_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key(comment_id, member_id)
+);
+
+alter table public.comments
+  add column if not exists parent_comment_id uuid references public.comments(id) on delete cascade;
 
 create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
@@ -401,6 +412,7 @@ alter table public.member_positions enable row level security;
 alter table public.posts enable row level security;
 alter table public.post_likes enable row level security;
 alter table public.comments enable row level security;
+alter table public.comment_likes enable row level security;
 alter table public.groups enable row level security;
 alter table public.group_members enable row level security;
 alter table public.proposals enable row level security;
@@ -459,6 +471,9 @@ create policy "comments readable by members" on public.comments for select using
 create policy "members comment" on public.comments for insert with check (author_id=auth.uid() and public.is_apym_approved());
 create policy "comment owner or admin edits" on public.comments for update using (author_id=auth.uid() or public.is_apym_admin()) with check (author_id=auth.uid() or public.is_apym_admin());
 create policy "comment owner or admin deletes" on public.comments for delete using (author_id=auth.uid() or public.is_apym_admin());
+create policy "comment likes readable by members" on public.comment_likes for select using (public.is_apym_approved());
+create policy "members like comments" on public.comment_likes for insert with check (member_id=auth.uid() and public.is_apym_approved());
+create policy "members remove own comment likes" on public.comment_likes for delete using (member_id=auth.uid() or public.is_apym_admin());
 
 create policy "groups visible to approved members" on public.groups for select using (not is_private and public.is_apym_approved() or public.is_apym_admin() or exists(select 1 from public.group_members gm where gm.group_id=id and gm.member_id=auth.uid()));
 create policy "admins create groups" on public.groups for insert with check (public.is_apym_admin() and created_by=auth.uid());

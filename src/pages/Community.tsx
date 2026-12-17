@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
 	Heart,
 	MessageCircle,
@@ -76,6 +76,9 @@ type FeedComment = {
 	content: string;
 	created_at: string;
 	author: Profile | null;
+	parent_comment_id: string | null;
+	likes: number;
+	liked: boolean;
 };
 
 type Group = {
@@ -217,6 +220,7 @@ function getError(error: unknown) {
 
 export function Feed() {
 	const { user, notify } = useStore();
+	const nav = useNavigate();
 
 	const [posts, setPosts] = useState<FeedPost[]>([]);
 	const [content, setContent] = useState('');
@@ -225,6 +229,12 @@ export function Feed() {
 		{},
 	);
 	const [expandedComments, setExpandedComments] = useState<string[]>([]);
+	const [editingPostId, setEditingPostId] = useState<string | null>(null);
+	const [editingPostContent, setEditingPostContent] = useState('');
+	const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+	const [editingCommentContent, setEditingCommentContent] = useState('');
+	const [replyTarget, setReplyTarget] = useState<string | null>(null);
+	const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
 	const [loading, setLoading] = useState(true);
 	const [publishing, setPublishing] = useState(false);
 	const [error, setError] = useState('');
@@ -268,7 +278,9 @@ export function Feed() {
 				postIds.length
 					? supabase
 							.from('comments')
-							.select('id, post_id, author_id, content, created_at')
+							.select(
+								'id, post_id, author_id, content, created_at, parent_comment_id',
+							)
 							.in('post_id', postIds)
 							.order('created_at', { ascending: true })
 					: Promise.resolve({ data: [], error: null }),
@@ -284,6 +296,18 @@ export function Feed() {
 
 			const likeRows = likeResult.data || [];
 			const commentRows = commentResult.data || [];
+			const commentIds = commentRows.map((comment) => comment.id);
+
+			const commentLikeResult = commentIds.length
+				? await supabase
+						.from('comment_likes')
+						.select('comment_id, member_id')
+						.in('comment_id', commentIds)
+				: { data: [], error: null };
+
+			if (commentLikeResult.error) throw commentLikeResult.error;
+
+			const commentLikeRows = commentLikeResult.data || [];
 
 			const commentAuthorIds = [
 				...new Set(commentRows.map((comment) => comment.author_id)),
@@ -311,6 +335,14 @@ export function Feed() {
 				commentRows.map((comment) => ({
 					...comment,
 					author: commentProfileMap.get(comment.author_id) || null,
+					parent_comment_id: comment.parent_comment_id || null,
+					likes: commentLikeRows.filter(
+						(like) => like.comment_id === comment.id,
+					).length,
+					liked: commentLikeRows.some(
+						(like) =>
+							like.comment_id === comment.id && like.member_id === user.id,
+					),
 				})),
 			);
 
@@ -437,6 +469,127 @@ export function Feed() {
 		}
 	}
 
+	async function submitReply(postId: string, parentCommentId: string) {
+		if (!supabase || !user) return;
+
+		const value = replyInputs[parentCommentId]?.trim();
+		if (!value) return;
+
+		if (!approved) {
+			notify('Your membership must be approved before replying.');
+			return;
+		}
+
+		try {
+			const { error: replyError } = await supabase.from('comments').insert({
+				post_id: postId,
+				author_id: user.id,
+				parent_comment_id: parentCommentId,
+				content: value,
+			});
+
+			if (replyError) throw replyError;
+
+			setReplyInputs((current) => ({
+				...current,
+				[parentCommentId]: '',
+			}));
+			setReplyTarget(null);
+			await loadFeed();
+			notify('Reply published.');
+		} catch (replyError) {
+			setError(getError(replyError));
+		}
+	}
+
+	async function toggleCommentLike(comment: FeedComment) {
+		if (!supabase || !user) return;
+
+		if (!approved) {
+			notify('Your membership must be approved before liking comments.');
+			return;
+		}
+
+		try {
+			if (comment.liked) {
+				const { error: unlikeError } = await supabase
+					.from('comment_likes')
+					.delete()
+					.eq('comment_id', comment.id)
+					.eq('member_id', user.id);
+				if (unlikeError) throw unlikeError;
+			} else {
+				const { error: likeError } = await supabase
+					.from('comment_likes')
+					.insert({
+						comment_id: comment.id,
+						member_id: user.id,
+					});
+				if (likeError) throw likeError;
+			}
+
+			setComments((current) =>
+				current.map((item) =>
+					item.id === comment.id
+						? {
+								...item,
+								liked: !item.liked,
+								likes: item.likes + (item.liked ? -1 : 1),
+							}
+						: item,
+				),
+			);
+		} catch (likeError) {
+			setError(getError(likeError));
+		}
+	}
+
+	async function savePostEdit(post: FeedPost) {
+		if (!supabase || !user || post.author_id !== user.id) return;
+		const value = editingPostContent.trim();
+		if (!value) return;
+
+		try {
+			const { error: editError } = await supabase
+				.from('posts')
+				.update({ content: value })
+				.eq('id', post.id)
+				.eq('author_id', user.id);
+
+			if (editError) throw editError;
+
+			setEditingPostId(null);
+			setEditingPostContent('');
+			await loadFeed();
+			notify('Post updated.');
+		} catch (editError) {
+			setError(getError(editError));
+		}
+	}
+
+	async function saveCommentEdit(comment: FeedComment) {
+		if (!supabase || !user || comment.author_id !== user.id) return;
+		const value = editingCommentContent.trim();
+		if (!value) return;
+
+		try {
+			const { error: editError } = await supabase
+				.from('comments')
+				.update({ content: value })
+				.eq('id', comment.id)
+				.eq('author_id', user.id);
+
+			if (editError) throw editError;
+
+			setEditingCommentId(null);
+			setEditingCommentContent('');
+			await loadFeed();
+			notify('Comment updated.');
+		} catch (editError) {
+			setError(getError(editError));
+		}
+	}
+
 	async function sharePost(post: FeedPost) {
 		const shareText = `${post.content}\n\nShared from the APYM community.`;
 
@@ -485,6 +638,7 @@ export function Feed() {
 							className='post-avatar'
 							imagePath={user?.avatar}
 							name={user?.name || 'APYM member'}
+							onClick={() => nav('/app/profile')}
 						/>
 
 						<div className='compose-body'>
@@ -540,6 +694,13 @@ export function Feed() {
 											className='post-avatar'
 											imagePath={post.author?.avatar_url}
 											name={post.author?.full_name || 'APYM member'}
+											onClick={() =>
+												nav(
+													post.author_id === user?.id
+														? '/app/profile'
+														: `/app/profile/${post.author_id}`,
+												)
+											}
 										/>
 
 										<div>
@@ -550,9 +711,49 @@ export function Feed() {
 												{formatDate(post.created_at)}
 											</small>
 										</div>
+										{post.author_id === user?.id && (
+											<button
+												className='post-edit-button'
+												onClick={() => {
+													setEditingPostId(post.id);
+													setEditingPostContent(post.content);
+												}}
+											>
+												Edit
+											</button>
+										)}
 									</div>
 
-									<p className='feed-copy'>{post.content}</p>
+									{editingPostId === post.id ? (
+										<div className='post-edit-box'>
+											<textarea
+												value={editingPostContent}
+												onChange={(event) =>
+													setEditingPostContent(event.target.value)
+												}
+											/>
+											<div>
+												<button
+													className='btn-soft'
+													onClick={() => {
+														setEditingPostId(null);
+														setEditingPostContent('');
+													}}
+												>
+													Cancel
+												</button>
+												<button
+													className='btn-primary'
+													onClick={() => void savePostEdit(post)}
+													disabled={!editingPostContent.trim()}
+												>
+													Save
+												</button>
+											</div>
+										</div>
+									) : (
+										<p className='feed-copy'>{post.content}</p>
+									)}
 
 									<div className='feed-actions'>
 										<button onClick={() => toggleLike(post)}>
@@ -593,6 +794,13 @@ export function Feed() {
 														className='comment-avatar'
 														imagePath={comment.author?.avatar_url}
 														name={comment.author?.full_name || 'APYM member'}
+														onClick={() =>
+															nav(
+																comment.author_id === user?.id
+																	? '/app/profile'
+																	: `/app/profile/${comment.author_id}`,
+															)
+														}
 													/>
 													<div>
 														<b>{comment.author?.full_name || 'APYM Member'}</b>
@@ -1783,7 +1991,8 @@ export function Events() {
 ========================================================= */
 
 export function Members() {
-	const { user } = useStore();
+	const { user, notify } = useStore();
+	const nav = useNavigate();
 	const [members, setMembers] = useState<Profile[]>([]);
 	const [adminMembers, setAdminMembers] = useState<Profile[]>([]);
 	const [positions, setPositions] = useState<Position[]>([]);
@@ -1912,12 +2121,19 @@ export function Members() {
 			if (role) update.role = role;
 
 			if (Object.keys(update).length > 0) {
-				const { error: updateError } = await supabase
+				const { data: updatedProfile, error: updateError } = await supabase
 					.from('profiles')
 					.update(update)
-					.eq('id', member.id);
+					.eq('id', member.id)
+					.select('id, role, membership_status')
+					.maybeSingle();
 
 				if (updateError) throw updateError;
+				if (!updatedProfile) {
+					throw new Error(
+						'This change was blocked. Confirm that the database administrator policies are applied.',
+					);
+				}
 			}
 
 			if (action === 'approve' || action === 'reject') {
@@ -1955,6 +2171,12 @@ export function Members() {
 				(action === 'assign_position' || action === 'promote') &&
 				positionId
 			) {
+				await supabase
+					.from('member_positions')
+					.delete()
+					.eq('member_id', member.id)
+					.eq('position_id', positionId);
+
 				const { error: positionError } = await supabase
 					.from('member_positions')
 					.insert({
@@ -2066,15 +2288,31 @@ export function Members() {
 					action || '',
 				)
 			) {
-				await supabase.from('notifications').insert({
+				const { error: notificationError } = await supabase.from('notifications').insert({
 					member_id: member.id,
 					title,
 					body,
 					link: '/app/notifications',
 				});
+				if (notificationError) throw notificationError;
 			}
 
 			await loadMembers();
+			notify(
+				action === 'promote'
+					? `${member.full_name} was promoted successfully.`
+					: action === 'demote'
+						? `${member.full_name} was demoted successfully.`
+						: action === 'approve'
+							? `${member.full_name} was approved.`
+							: action === 'reject'
+								? `${member.full_name}'s application was rejected.`
+								: action === 'suspend'
+									? `${member.full_name} was suspended.`
+									: action === 'restore'
+										? `${member.full_name}'s membership was restored.`
+										: 'Member updated successfully.',
+			);
 		} catch (updateError) {
 			setError(getError(updateError));
 		} finally {
@@ -2150,65 +2388,89 @@ export function Members() {
 			/>
 			{isAdmin && (
 				<div className='member-admin-actions'>
-					<button
-						className='btn-soft'
-						onClick={() => setAction('approve')}
-					>
-						Approve members
-						<span className='admin-action-count'>
-							{adminMembers.filter(
-								(member) => member.membership_status === 'pending',
-							).length}
-						</span>
-					</button>
-					<button className='btn-soft' onClick={() => setAction('reject')}>
-						Reject applications
-					</button>
-					<button
-						className='btn-soft'
-						onClick={() => setAction('promote')}
-					>
-						Promote role
-					</button>
-					<button className='btn-soft' onClick={() => setAction('demote')}>
-						Demote member
-					</button>
-					<button
-						className='btn-soft admin-suspend'
-						onClick={() => setAction('suspend')}
-					>
-						Suspend members
-					</button>
-					<button className='btn-soft' onClick={() => setAction('restore')}>
-						Restore suspended
-					</button>
-					<button className='btn-soft' onClick={() => setAction('chapter')}>
-						Change chapter
-					</button>
-					<button className='btn-soft' onClick={() => setAction('assign_position')}>
-						Assign position
-					</button>
-					<button className='btn-soft' onClick={() => setAction('remove_position')}>
-						Remove position
-					</button>
-					<button className='btn-soft' onClick={() => setAction('group_admin')}>
-						Make group admin
-					</button>
-					<button className='btn-soft' onClick={() => setAction('remove_group')}>
-						Remove from group
-					</button>
-					<button className='btn-soft' onClick={() => setAction('notify_member')}>
-						Send notification
-					</button>
-					<button className='btn-soft' onClick={() => setAction('notify_all')}>
-						Notify all members
-					</button>
-					<button className='btn-soft' onClick={() => setAction('mark_read')}>
-						Mark notifications read
-					</button>
-					<button className='btn-soft admin-suspend' onClick={() => setAction('delete_notifications')}>
-						Delete notifications
-					</button>
+					<div className='member-admin-toolbar-head'>
+						<div>
+							<span>ADMIN CONSOLE</span>
+							<strong>Manage users</strong>
+						</div>
+						<small>
+							{adminMembers.length} account{adminMembers.length === 1 ? '' : 's'}
+						</small>
+					</div>
+
+					<div className='member-admin-group'>
+						<span className='member-admin-group-label'>Membership</span>
+						<div>
+							<button className='btn-soft' onClick={() => setAction('approve')}>
+								Approve
+								<span className='admin-action-count'>
+									{adminMembers.filter(
+										(member) => member.membership_status === 'pending',
+									).length}
+								</span>
+							</button>
+							<button className='btn-soft' onClick={() => setAction('reject')}>
+								Reject
+							</button>
+							<button className='btn-soft admin-suspend' onClick={() => setAction('suspend')}>
+								Suspend
+							</button>
+							<button className='btn-soft' onClick={() => setAction('restore')}>
+								Restore
+							</button>
+						</div>
+					</div>
+
+					<div className='member-admin-group'>
+						<span className='member-admin-group-label'>Roles & community</span>
+						<div>
+							<button className='btn-soft' onClick={() => setAction('promote')}>
+								Promote
+							</button>
+							<button className='btn-soft' onClick={() => setAction('demote')}>
+								Demote
+							</button>
+							<button className='btn-soft' onClick={() => setAction('chapter')}>
+								Change chapter
+							</button>
+						</div>
+					</div>
+
+					<div className='member-admin-group'>
+						<span className='member-admin-group-label'>Positions & groups</span>
+						<div>
+							<button className='btn-soft' onClick={() => setAction('assign_position')}>
+								Assign position
+							</button>
+							<button className='btn-soft' onClick={() => setAction('remove_position')}>
+								Remove position
+							</button>
+							<button className='btn-soft' onClick={() => setAction('group_admin')}>
+								Make group admin
+							</button>
+							<button className='btn-soft' onClick={() => setAction('remove_group')}>
+								Remove from group
+							</button>
+						</div>
+					</div>
+
+					<div className='member-admin-group'>
+						<span className='member-admin-group-label'>Notifications</span>
+						<div>
+							<button className='btn-soft' onClick={() => setAction('notify_member')}>
+								Send to member
+							</button>
+							<button className='btn-soft' onClick={() => setAction('notify_all')}>
+								Notify all
+							</button>
+							<button className='btn-soft' onClick={() => setAction('mark_read')}>
+								Mark read
+							</button>
+							<button className='btn-soft admin-suspend' onClick={() => setAction('delete_notifications')}>
+								Delete
+							</button>
+						</div>
+					</div>
 				</div>
 			)}
 			<ErrorMessage message={error} />
@@ -2225,6 +2487,13 @@ export function Members() {
 								className='member-avatar'
 								imagePath={member.avatar_url}
 								name={member.full_name}
+								onClick={() =>
+									nav(
+										member.id === user?.id
+											? '/app/profile'
+											: `/app/profile/${member.id}`,
+									)
+								}
 							/>
 							<h3>{member.full_name}</h3>
 							<p>{member.chapter_label || 'APYM member'}</p>
@@ -2318,6 +2587,13 @@ export function Members() {
 											className='admin-member-avatar'
 											imagePath={member.avatar_url}
 											name={member.full_name}
+											onClick={() =>
+												nav(
+													member.id === user?.id
+														? '/app/profile'
+														: `/app/profile/${member.id}`,
+												)
+											}
 										/>
 										<div className='admin-member-name'>
 											<b>{member.full_name}</b>
@@ -2522,6 +2798,8 @@ export function Notifications() {
 	const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState('');
+	const [clearing, setClearing] = useState(false);
+	const [deletingId, setDeletingId] = useState<string | null>(null);
 
 	const loadNotifications = useCallback(async () => {
 		if (!supabase || !user) return;
@@ -2546,6 +2824,22 @@ export function Notifications() {
 
 	useEffect(() => {
 		void loadNotifications();
+	}, [loadNotifications]);
+
+	useEffect(() => {
+		const refreshOnFocus = () => {
+			if (document.visibilityState === 'visible') {
+				void loadNotifications();
+			}
+		};
+
+		window.addEventListener('focus', refreshOnFocus);
+		document.addEventListener('visibilitychange', refreshOnFocus);
+
+		return () => {
+			window.removeEventListener('focus', refreshOnFocus);
+			document.removeEventListener('visibilitychange', refreshOnFocus);
+		};
 	}, [loadNotifications]);
 
 	useEffect(() => {
@@ -2616,40 +2910,62 @@ export function Notifications() {
 		if (!supabase || !user) return;
 		if (!window.confirm('Clear all notifications? This cannot be undone.')) return;
 
+		setClearing(true);
+		setError('');
+
 		try {
-			const { error: deleteError } = await supabase
+			const { data, error: deleteError } = await supabase
 				.from('notifications')
 				.delete()
-				.eq('member_id', user.id);
+				.eq('member_id', user.id)
+				.select('id');
 
 			if (deleteError) throw deleteError;
 
 			setNotifications([]);
+			await loadNotifications();
 			window.dispatchEvent(new Event('apym-notifications-updated'));
-			notify('All notifications cleared.');
+			notify(
+				data?.length
+					? `${data.length} notification${data.length === 1 ? '' : 's'} cleared.`
+					: 'All notifications cleared.',
+			);
 		} catch (deleteError) {
 			setError(getError(deleteError));
+		} finally {
+			setClearing(false);
 		}
 	}
 
 	async function deleteNotification(notification: NotificationItem) {
 		if (!supabase || !user) return;
 
+		setDeletingId(notification.id);
+		setError('');
+
 		try {
-			const { error: deleteError } = await supabase
+			const { data, error: deleteError } = await supabase
 				.from('notifications')
 				.delete()
 				.eq('id', notification.id)
-				.eq('member_id', user.id);
+				.eq('member_id', user.id)
+				.select('id');
 
 			if (deleteError) throw deleteError;
+			if (!data?.length) {
+				throw new Error('The notification could not be deleted.');
+			}
 
 			setNotifications((current) =>
 				current.filter((item) => item.id !== notification.id),
 			);
+			await loadNotifications();
 			window.dispatchEvent(new Event('apym-notifications-updated'));
+			notify('Notification deleted.');
 		} catch (deleteError) {
 			setError(getError(deleteError));
+		} finally {
+			setDeletingId(null);
 		}
 	}
 
@@ -2677,9 +2993,10 @@ export function Notifications() {
 						<button
 							className='notification-clear-button'
 							onClick={() => void clearNotifications()}
+							disabled={clearing}
 						>
-							<Trash2 size={14} />
-							Clear all
+							{clearing ? <Loader2 size={14} className='spin' /> : <Trash2 size={14} />}
+							{clearing ? 'Clearing...' : 'Clear all'}
 						</button>
 					</div>
 				</div>
@@ -2728,8 +3045,13 @@ export function Notifications() {
 								onClick={() => void deleteNotification(notification)}
 								aria-label={`Delete notification: ${notification.title}`}
 								title='Delete notification'
+								disabled={deletingId === notification.id}
 							>
-								<Trash2 size={14} />
+								{deletingId === notification.id ? (
+									<Loader2 size={14} className='spin' />
+								) : (
+									<Trash2 size={14} />
+								)}
 							</button>
 						</div>
 					))}

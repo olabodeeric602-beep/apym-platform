@@ -1316,6 +1316,47 @@
 	display: none;
 }
 
+.avatar-clickable {
+	cursor: pointer;
+	transition:
+		transform 0.2s ease,
+		box-shadow 0.2s ease;
+}
+
+.avatar-clickable:hover,
+.avatar-clickable:focus-visible {
+	transform: translateY(-1px) scale(1.03);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+	outline: none;
+}
+
+.public-profile-layout {
+	max-width: 980px;
+}
+
+.public-profile-details {
+	min-height: 260px;
+}
+
+.public-profile-bio {
+	margin-top: 22px;
+	padding-top: 18px;
+	border-top: 1px solid #edf1ef;
+}
+
+.public-profile-bio small {
+	color: #8b9a94;
+	font-size: 8px;
+	font-weight: 800;
+	letter-spacing: 0.14em;
+}
+
+.public-profile-bio p {
+	margin: 8px 0 0;
+	color: #647970;
+	line-height: 1.8;
+}
+
 .admin-header-button {
 	display: inline-flex;
 	align-items: center;
@@ -1472,10 +1513,90 @@
 }
 
 .member-admin-actions {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	margin: -8px 0 18px;
+	padding: 12px;
+	border: 1px solid var(--accent-border);
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--accent) 4%, #fff);
+}
+
+.member-admin-toolbar-head {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 44px;
+	padding: 4px 5px 10px;
+	border-bottom: 1px solid color-mix(in srgb, var(--accent-border) 65%, #e7eeea);
+}
+
+.member-admin-toolbar-head > div {
+	display: grid;
+	gap: 2px;
+}
+
+.member-admin-toolbar-head span {
+	color: var(--accent);
+	font-size: 8px;
+	font-weight: 800;
+	letter-spacing: 0.16em;
+}
+
+.member-admin-toolbar-head strong {
+	font: 600 18px 'Space Grotesk', sans-serif;
+}
+
+.member-admin-toolbar-head small {
+	padding: 6px 9px;
+	border: 1px solid var(--accent-border);
+	border-radius: 18px;
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-size: 9px;
+	font-weight: 700;
+}
+
+.member-admin-group {
+	min-width: 0;
+	padding: 10px;
+	border: 1px solid #edf1ef;
+	border-radius: 8px;
+	background: #fff;
+}
+
+.member-admin-group-label {
+	display: block;
+	margin: 0 0 8px;
+	color: #7a8d87;
+	font-size: 8px;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+.member-admin-group > div {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 9px;
-	margin: -8px 0 18px;
+	gap: 7px;
+}
+
+.member-admin-group .btn-soft {
+	min-height: 34px;
+	padding: 7px 10px;
+	border: 1px solid var(--accent-border);
+	border-radius: 6px;
+	background: #f8fbf9;
+	color: #47615b;
+	font-size: 9px;
+}
+
+.member-admin-group .btn-soft:hover {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+	color: var(--accent);
 }
 
 .admin-notification-fields {
@@ -1703,9 +1824,23 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
-	margin: -10px 0 14px;
+	min-height: 44px;
+	margin: -4px 0 14px;
+	padding: 4px 0;
 	color: #71827c;
 	font-size: 11px;
+}
+
+.notification-toolbar > span {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	padding: 6px 10px;
+	border: 1px solid var(--accent-border);
+	border-radius: 18px;
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-weight: 800;
 }
 
 .notification-toolbar-actions {
@@ -1731,6 +1866,12 @@
 .notification-clear-button {
 	min-height: 36px;
 	padding: 8px 11px;
+}
+
+.notification-clear-button:disabled,
+.notification-delete-button:disabled {
+	cursor: wait;
+	opacity: 0.65;
 }
 
 .notification-delete-button {
@@ -1825,14 +1966,53 @@
 	color: #f0a49e;
 }
 
+:root[data-color-mode='dark'] .member-admin-actions {
+	border-color: #34454e;
+	background: #111b22;
+}
+
+:root[data-color-mode='dark'] .member-admin-group {
+	border-color: #34454e;
+	background: #19262e;
+}
+
+:root[data-color-mode='dark'] .member-admin-group-label,
+:root[data-color-mode='dark'] .member-admin-toolbar-head small {
+	color: #b8c7c4;
+}
+
+:root[data-color-mode='dark'] .member-admin-group .btn-soft {
+	border-color: #34454e;
+	background: #121d24;
+	color: #dce7e3;
+}
+
 @media (max-width: 700px) {
 	.member-admin-actions {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: 1fr;
+		gap: 8px;
+		padding: 9px;
 	}
 
-	.member-admin-actions .admin-suspend {
-		grid-column: span 2;
+	.member-admin-toolbar-head {
+		grid-column: auto;
+	}
+
+	.member-admin-group {
+		padding: 9px;
+	}
+
+	.member-admin-group > div {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.member-admin-group .btn-soft {
+		width: 100%;
+		min-width: 0;
+		justify-content: center;
+		text-align: center;
 	}
 
 	.admin-modal-backdrop {
