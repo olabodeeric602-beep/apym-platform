@@ -93,7 +93,7 @@ export const navItems = [
 	['About developer', '/app/developer'],
 ] as const;
 
-export function isPlatformAdmin(role: PlatformRole): boolean {
+export function isPlatformAdmin(role?: PlatformRole): boolean {
 	return (
 		role === 'super_admin' || role === 'state_admin' || role === 'chapter_admin'
 	);

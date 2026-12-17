@@ -7,11 +7,12 @@ import {
 	Menu,
 	Search,
 	Settings,
+	ShieldCheck,
 	X,
 } from 'lucide-react';
 
 import Avatar from './Avatar';
-import { navItems } from '../lib/data';
+import { isPlatformAdmin, navItems } from '../lib/data';
 import { useStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
 
@@ -402,6 +403,16 @@ export default function AppShell() {
 						>
 							{mobileSearchOpen ? <X size={19} /> : <Search size={19} />}
 						</button>
+						{isPlatformAdmin(user?.role) && (
+							<button
+								className='admin-header-button'
+								onClick={() => nav('/app/members')}
+								aria-label='Open member management'
+							>
+								<ShieldCheck size={17} />
+								<span>Manage members</span>
+							</button>
+						)}
 						<button
 							onClick={() => nav('/app/notifications')}
 							aria-label={

@@ -4,15 +4,19 @@ import {
 	CheckCircle2,
 	Loader2,
 	LockKeyhole,
+	ShieldCheck,
 	UserRound,
 } from 'lucide-react';
 
 import Avatar from '../components/Avatar';
 import { useStore } from '../lib/store';
+import { isPlatformAdmin } from '../lib/data';
+import { useNavigate } from 'react-router-dom';
 
 export default function Profile() {
 	const { user, updateProfile, updateAccount, uploadAvatar, notify } =
 		useStore();
+	const nav = useNavigate();
 
 	const [name, setName] = useState(user?.name || '');
 	const [birthday, setBirthday] = useState(user?.birthday || '');
@@ -140,6 +144,16 @@ export default function Profile() {
 					<h2>{user?.name}</h2>
 					<p>{user?.chapter}</p>
 					<span className='profile-role'>{user?.role.replace('_', ' ')}</span>
+					{isPlatformAdmin(user?.role) && (
+						<button
+							type='button'
+							className='profile-admin-button'
+							onClick={() => nav('/app/members')}
+						>
+							<ShieldCheck size={16} />
+							Manage members
+						</button>
+					)}
 
 					<div className='profile-summary-details'>
 						<span>
