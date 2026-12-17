@@ -493,6 +493,7 @@ create policy "meeting visibility" on public.meetings for select using (
 create policy "admins manage meetings" on public.meetings for all using (public.is_apym_admin()) with check (public.is_apym_admin());
 create policy "members read own notifications" on public.notifications for select using (member_id=auth.uid() or public.is_apym_admin());
 create policy "members update own notifications" on public.notifications for update using (member_id=auth.uid()) with check (member_id=auth.uid());
+create policy "members delete own notifications" on public.notifications for delete using (member_id=auth.uid() or public.is_apym_admin());
 create policy "admins create notifications" on public.notifications for insert with check (public.is_apym_admin());
 create policy "members read own birthday notification log" on public.birthday_notification_log for select using (member_id=auth.uid() or public.is_apym_admin());
 create policy "public newsletter signup" on public.newsletter_signups for insert to anon, authenticated

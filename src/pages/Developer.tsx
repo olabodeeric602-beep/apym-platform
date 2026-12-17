@@ -1,4 +1,5 @@
 import {
+	ArrowUpRight,
 	Code2,
 	HeartHandshake,
 	MessageCircle,
@@ -11,57 +12,60 @@ export default function Developer() {
 		<>
 			<div className='page-heading'>
 				<span className='section-kicker'>ABOUT THE DEVELOPER</span>
-				<h1>Built with purpose by Eric Olabode</h1>
-				<p>
-					A passionate programmer creating practical, human-centred digital
-					experiences for communities and organisations.
-				</p>
+				<h1>Built with purpose. Designed for people.</h1>
 			</div>
 
 			<div className='developer-layout'>
-				<section className='panel developer-intro'>
-					<div className='developer-mark'>
-						<Code2 />
+				<section className='panel developer-hero'>
+					<div className='developer-identity'>
+						<div className='developer-monogram'>
+							<span>EO</span>
+							<i />
+						</div>
+						<div>
+							<span className='section-kicker'>SOFTWARE DEVELOPER</span>
+							<h2>Eric Olabode</h2>
+							<p>Human-centred technology for communities and organisations.</p>
+						</div>
 					</div>
-					<span className='section-kicker'>ERIC OLABODE</span>
-					<h2>Technology that strengthens people and communities.</h2>
-					<p>
-						Eric Olabode is passionate about translating meaningful ideas into
-						reliable software. His approach combines clean engineering,
-						thoughtful interface design and a strong focus on accessibility,
-						performance and real-world usefulness.
-					</p>
-					<p>
-						This APYM platform was designed to reduce dependence on scattered
-						WhatsApp conversations by bringing announcements, groups, meetings,
-						ideas and member interactions into one organised community space.
-					</p>
+
+					<div className='developer-story'>
+						<Code2 size={18} />
+						<p>
+							This APYM platform brings announcements, groups, meetings,
+							proposals and member interactions into one reliable community
+							space—built with clarity, accessibility and real-world usefulness
+							at its core.
+						</p>
+					</div>
 				</section>
 
 				<section className='panel developer-values'>
 					<div>
 						<Sparkles />
 						<h3>Creative engineering</h3>
-						<p>Building polished experiences without sacrificing clarity.</p>
+						<p>Polished experiences without sacrificing clarity.</p>
 					</div>
 					<div>
 						<HeartHandshake />
 						<h3>People first</h3>
-						<p>Designing around the needs of real members and leaders.</p>
+						<p>Technology designed around real needs.</p>
 					</div>
 					<div>
 						<MessageCircle />
 						<h3>Useful communication</h3>
-						<p>Turning fragmented conversations into organised action.</p>
+						<p>Organised conversations that lead to action.</p>
 					</div>
 				</section>
 
 				<section className='panel developer-contact'>
-					<div>
-						<Phone />
+					<div className='developer-contact-heading'>
+						<span className='developer-contact-icon'>
+							<Phone />
+						</span>
 						<h2>Direct contact</h2>
 					</div>
-					<p>Contact Eric directly through WhatsApp or phone.</p>
+					<p>Start a conversation directly with Eric.</p>
 					<div className='developer-contact-grid'>
 						<a
 							href='https://wa.me/2348129356924'
@@ -70,10 +74,12 @@ export default function Developer() {
 						>
 							<small>WHATSAPP</small>
 							<b>0812 935 6924</b>
+							<ArrowUpRight />
 						</a>
 						<a href='tel:+2348129356924'>
 							<small>PHONE</small>
 							<b>0812 935 6924</b>
+							<Phone />
 						</a>
 					</div>
 				</section>

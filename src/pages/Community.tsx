@@ -21,6 +21,7 @@ import {
 	Moon,
 	RefreshCw,
 	Sun,
+	Trash2,
 } from 'lucide-react';
 
 import { useStore } from '../lib/store';
@@ -41,6 +42,19 @@ type Position = {
 	id: string;
 	title: string;
 	scope: string;
+};
+
+type Chapter = {
+	id: string;
+	name: string;
+	region: string | null;
+	is_active: boolean;
+};
+
+type CommunityGroup = {
+	id: string;
+	name: string;
+	description: string | null;
 };
 
 type FeedPost = {
@@ -1773,9 +1787,32 @@ export function Members() {
 	const [members, setMembers] = useState<Profile[]>([]);
 	const [adminMembers, setAdminMembers] = useState<Profile[]>([]);
 	const [positions, setPositions] = useState<Position[]>([]);
-	const [action, setAction] = useState<'approve' | 'promote' | 'suspend' | null>(null);
+	const [chapters, setChapters] = useState<Chapter[]>([]);
+	const [groups, setGroups] = useState<CommunityGroup[]>([]);
+	const [action, setAction] = useState<
+		| 'approve'
+		| 'reject'
+		| 'suspend'
+		| 'restore'
+		| 'promote'
+		| 'demote'
+		| 'chapter'
+		| 'assign_position'
+		| 'remove_position'
+		| 'group_admin'
+		| 'remove_group'
+		| 'notify_member'
+		| 'notify_all'
+		| 'mark_read'
+		| 'delete_notifications'
+		| null
+	>(null);
 	const [selectedRoles, setSelectedRoles] = useState<Record<string, string>>({});
 	const [selectedPositions, setSelectedPositions] = useState<Record<string, string>>({});
+	const [selectedChapters, setSelectedChapters] = useState<Record<string, string>>({});
+	const [selectedGroups, setSelectedGroups] = useState<Record<string, string>>({});
+	const [notificationTitle, setNotificationTitle] = useState('Important APYM update');
+	const [notificationBody, setNotificationBody] = useState('This is an official APYM notification.');
 	const [savingMember, setSavingMember] = useState('');
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState('');
@@ -1798,7 +1835,7 @@ export function Members() {
 			if (membersError) throw membersError;
 			setMembers((data || []) as Profile[]);
 			if (isAdmin) {
-				const [allMembers, positionRows] = await Promise.all([
+				const [allMembers, positionRows, chapterRows, groupRows] = await Promise.all([
 					supabase
 						.from('profiles')
 						.select(
@@ -1809,12 +1846,25 @@ export function Members() {
 						.from('positions')
 						.select('id, title, scope')
 						.order('title', { ascending: true }),
+					supabase
+						.from('chapters')
+						.select('id, name, region, is_active')
+						.eq('is_active', true)
+						.order('name', { ascending: true }),
+					supabase
+						.from('groups')
+						.select('id, name, description')
+						.order('name', { ascending: true }),
 				]);
 
 				if (allMembers.error) throw allMembers.error;
 				if (positionRows.error) throw positionRows.error;
+				if (chapterRows.error) throw chapterRows.error;
+				if (groupRows.error) throw groupRows.error;
 				setAdminMembers((allMembers.data || []) as Profile[]);
 				setPositions((positionRows.data || []) as Position[]);
+				setChapters((chapterRows.data || []) as Chapter[]);
+				setGroups((groupRows.data || []) as CommunityGroup[]);
 			}
 		} catch (loadError) {
 			setError(getError(loadError));
@@ -1831,6 +1881,8 @@ export function Members() {
 		setAction(null);
 		setSelectedRoles({});
 		setSelectedPositions({});
+		setSelectedChapters({});
+		setSelectedGroups({});
 	}
 
 	function canAssignRole(role: string) {
@@ -1846,7 +1898,7 @@ export function Members() {
 
 	async function updateMember(
 		member: Profile,
-		status?: 'approved' | 'suspended',
+		status?: 'approved' | 'suspended' | 'rejected',
 		role?: string,
 	) {
 		if (!supabase || !user || !isAdmin) return;
@@ -1868,8 +1920,41 @@ export function Members() {
 				if (updateError) throw updateError;
 			}
 
+			if (action === 'approve' || action === 'reject') {
+				await supabase
+					.from('membership_applications')
+					.update({
+						status: action === 'approve' ? 'approved' : 'rejected',
+						reviewed_by: user.id,
+						reviewed_at: new Date().toISOString(),
+						review_note:
+							action === 'approve'
+								? 'Approved by APYM administrator'
+								: 'Application not approved',
+					})
+					.eq('user_id', member.id);
+			}
+
+			if (action === 'chapter') {
+				const chapterId = selectedChapters[member.id];
+				const chapter = chapters.find((item) => item.id === chapterId);
+				if (!chapterId || !chapter) throw new Error('Choose a chapter first.');
+
+				const { error: chapterError } = await supabase
+					.from('profiles')
+					.update({
+						chapter_id: chapterId,
+						chapter_label: chapter.name,
+					})
+					.eq('id', member.id);
+				if (chapterError) throw chapterError;
+			}
+
 			const positionId = selectedPositions[member.id];
-			if (action === 'promote' && positionId) {
+			if (
+				(action === 'assign_position' || action === 'promote') &&
+				positionId
+			) {
 				const { error: positionError } = await supabase
 					.from('member_positions')
 					.insert({
@@ -1882,25 +1967,112 @@ export function Members() {
 				if (positionError) throw positionError;
 			}
 
+			if (action === 'remove_position' && positionId) {
+				const { error: positionError } = await supabase
+					.from('member_positions')
+					.delete()
+					.eq('member_id', member.id)
+					.eq('position_id', positionId);
+				if (positionError) throw positionError;
+			}
+
+			if (action === 'group_admin' || action === 'remove_group') {
+				const groupId = selectedGroups[member.id];
+				if (!groupId) throw new Error('Choose a group first.');
+
+				if (action === 'group_admin') {
+					const { error: groupError } = await supabase
+						.from('group_members')
+						.update({ group_role: 'admin' })
+						.eq('member_id', member.id)
+						.eq('group_id', groupId);
+					if (groupError) throw groupError;
+				} else {
+					const { error: groupError } = await supabase
+						.from('group_members')
+						.delete()
+						.eq('member_id', member.id)
+						.eq('group_id', groupId);
+					if (groupError) throw groupError;
+				}
+			}
+
+			if (
+				action === 'notify_member' ||
+				action === 'mark_read' ||
+				action === 'delete_notifications'
+			) {
+				if (action === 'notify_member') {
+					const { error: notificationError } = await supabase
+						.from('notifications')
+						.insert({
+							member_id: member.id,
+							title: notificationTitle.trim() || 'Important APYM update',
+							body:
+								notificationBody.trim() ||
+								'This is an official APYM notification.',
+							link: '/app/notifications',
+						});
+					if (notificationError) throw notificationError;
+				} else if (action === 'mark_read') {
+					const { error: notificationError } = await supabase
+						.from('notifications')
+						.update({ read_at: new Date().toISOString() })
+						.eq('member_id', member.id)
+						.is('read_at', null);
+					if (notificationError) throw notificationError;
+				} else {
+					const { error: notificationError } = await supabase
+						.from('notifications')
+						.delete()
+						.eq('member_id', member.id);
+					if (notificationError) throw notificationError;
+				}
+			}
+
 			const title =
 				action === 'approve'
 					? 'Membership approved'
-					: action === 'suspend'
-						? 'Membership suspended'
-						: 'Role updated';
+					: action === 'reject'
+						? 'Membership not approved'
+						: action === 'suspend'
+							? 'Membership suspended'
+							: action === 'restore'
+								? 'Membership restored'
+								: action === 'chapter'
+									? 'Chapter updated'
+									: action === 'assign_position'
+										? 'Position assigned'
+										: action === 'remove_position'
+											? 'Position removed'
+											: 'Account updated';
 			const body =
 				action === 'approve'
 					? 'Your APYM membership has been approved. Welcome to the member community.'
-					: action === 'suspend'
-						? 'Your APYM membership has been suspended. Contact an administrator for assistance.'
-						: `Your APYM role has been updated to ${role?.replace('_', ' ') || 'the selected role'}.`;
+					: action === 'reject'
+						? 'Your membership application was not approved.'
+						: action === 'suspend'
+							? 'Your APYM membership has been suspended.'
+							: action === 'restore'
+								? 'Your APYM membership has been restored.'
+								: action === 'chapter'
+									? 'Your APYM chapter assignment has been updated.'
+									: role
+										? `Your APYM role has been updated to ${role.replace('_', ' ')}.`
+										: 'Your APYM account has been updated.';
 
-			await supabase.from('notifications').insert({
-				member_id: member.id,
-				title,
-				body,
-				link: '/app/notifications',
-			});
+			if (
+				['approve', 'reject', 'suspend', 'restore', 'promote', 'demote', 'chapter', 'assign_position', 'remove_position'].includes(
+					action || '',
+				)
+			) {
+				await supabase.from('notifications').insert({
+					member_id: member.id,
+					title,
+					body,
+					link: '/app/notifications',
+				});
+			}
 
 			await loadMembers();
 		} catch (updateError) {
@@ -1913,13 +2085,61 @@ export function Members() {
 	const actionMembers =
 		action === 'approve'
 			? adminMembers.filter((member) => member.membership_status === 'pending')
-			: action === 'suspend'
+			: action === 'reject'
+				? adminMembers.filter((member) => member.membership_status === 'pending')
+				: action === 'suspend'
 				? adminMembers.filter((member) =>
 						member.membership_status === 'approved',
 					)
-				: adminMembers.filter((member) =>
-						member.membership_status === 'approved',
-					);
+					: action === 'restore'
+						? adminMembers.filter((member) =>
+								member.membership_status === 'suspended',
+							)
+						: action === 'demote'
+							? adminMembers.filter(
+									(member) =>
+										member.membership_status === 'approved' &&
+										member.role !== 'member',
+								)
+							: action === 'notify_all'
+								? []
+								: adminMembers.filter((member) =>
+										member.membership_status === 'approved',
+									);
+
+	async function notifyAllMembers() {
+		if (!supabase || !isAdmin) return;
+
+		setSavingMember('all');
+		setError('');
+
+		try {
+			const approved = adminMembers.filter(
+				(member) => member.membership_status === 'approved',
+			);
+			const rows = approved.map((member) => ({
+				member_id: member.id,
+				title: notificationTitle.trim() || 'Important APYM update',
+				body:
+					notificationBody.trim() ||
+					'This is an official APYM announcement for approved members.',
+				link: '/app/notifications',
+			}));
+
+			if (rows.length === 0) throw new Error('No approved members found.');
+
+			const { error: notificationError } = await supabase
+				.from('notifications')
+				.insert(rows);
+			if (notificationError) throw notificationError;
+
+			window.dispatchEvent(new Event('apym-notifications-updated'));
+		} catch (notificationError) {
+			setError(getError(notificationError));
+		} finally {
+			setSavingMember('');
+		}
+	}
 
 	return (
 		<>
@@ -1941,17 +2161,53 @@ export function Members() {
 							).length}
 						</span>
 					</button>
+					<button className='btn-soft' onClick={() => setAction('reject')}>
+						Reject applications
+					</button>
 					<button
 						className='btn-soft'
 						onClick={() => setAction('promote')}
 					>
-						Promote / assign position
+						Promote role
+					</button>
+					<button className='btn-soft' onClick={() => setAction('demote')}>
+						Demote member
 					</button>
 					<button
 						className='btn-soft admin-suspend'
 						onClick={() => setAction('suspend')}
 					>
 						Suspend members
+					</button>
+					<button className='btn-soft' onClick={() => setAction('restore')}>
+						Restore suspended
+					</button>
+					<button className='btn-soft' onClick={() => setAction('chapter')}>
+						Change chapter
+					</button>
+					<button className='btn-soft' onClick={() => setAction('assign_position')}>
+						Assign position
+					</button>
+					<button className='btn-soft' onClick={() => setAction('remove_position')}>
+						Remove position
+					</button>
+					<button className='btn-soft' onClick={() => setAction('group_admin')}>
+						Make group admin
+					</button>
+					<button className='btn-soft' onClick={() => setAction('remove_group')}>
+						Remove from group
+					</button>
+					<button className='btn-soft' onClick={() => setAction('notify_member')}>
+						Send notification
+					</button>
+					<button className='btn-soft' onClick={() => setAction('notify_all')}>
+						Notify all members
+					</button>
+					<button className='btn-soft' onClick={() => setAction('mark_read')}>
+						Mark notifications read
+					</button>
+					<button className='btn-soft admin-suspend' onClick={() => setAction('delete_notifications')}>
+						Delete notifications
 					</button>
 				</div>
 			)}
@@ -1996,11 +2252,21 @@ export function Members() {
 							<div>
 								<span className='section-kicker'>MEMBER MANAGEMENT</span>
 								<h2 id='member-action-title'>
-									{action === 'approve'
-										? 'Approve pending members'
-										: action === 'promote'
-											? 'Promote members'
-											: 'Suspend members'}
+									{action === 'approve' && 'Approve pending members'}
+									{action === 'reject' && 'Reject pending applications'}
+									{action === 'suspend' && 'Suspend members'}
+									{action === 'restore' && 'Restore suspended members'}
+									{action === 'promote' && 'Promote members'}
+									{action === 'demote' && 'Demote administrators'}
+									{action === 'chapter' && 'Change member chapters'}
+									{action === 'assign_position' && 'Assign positions'}
+									{action === 'remove_position' && 'Remove positions'}
+									{action === 'group_admin' && 'Make members group administrators'}
+									{action === 'remove_group' && 'Remove members from groups'}
+									{action === 'notify_member' && 'Send a member notification'}
+									{action === 'notify_all' && 'Notify all approved members'}
+									{action === 'mark_read' && 'Mark member notifications read'}
+									{action === 'delete_notifications' && 'Delete member notifications'}
 								</h2>
 							</div>
 							<button
@@ -2014,7 +2280,31 @@ export function Members() {
 						</div>
 
 						<div className='admin-member-list'>
-							{actionMembers.length === 0 ? (
+							{action === 'notify_all' ? (
+								<div className='admin-notification-fields admin-notify-all'>
+									<label>
+										<span>Notification title</span>
+										<input
+											value={notificationTitle}
+											onChange={(event) => setNotificationTitle(event.target.value)}
+										/>
+									</label>
+									<label>
+										<span>Notification message</span>
+										<textarea
+											value={notificationBody}
+											onChange={(event) => setNotificationBody(event.target.value)}
+										/>
+									</label>
+									<button
+										className='admin-member-button'
+										disabled={savingMember === 'all'}
+										onClick={() => void notifyAllMembers()}
+									>
+										{savingMember === 'all' ? 'Sending...' : 'Send to all approved members'}
+									</button>
+								</div>
+							) : actionMembers.length === 0 ? (
 								<div className='admin-member-empty'>
 									No users are available for this action.
 								</div>
@@ -2037,15 +2327,17 @@ export function Members() {
 											</small>
 										</div>
 
-										{action === 'promote' && (
+										{(action === 'promote' || action === 'demote') && (
 											<>
 												<select
 													aria-label={`Role for ${member.full_name}`}
 													value={
 														selectedRoles[member.id] ||
-														(member.role === 'member'
-															? 'moderator'
-															: member.role)
+														(action === 'promote'
+															? (member.role === 'member'
+																? 'moderator'
+																: member.role)
+															: 'member')
 													}
 													onChange={(event) =>
 														setSelectedRoles((current) => ({
@@ -2054,13 +2346,16 @@ export function Members() {
 														}))
 													}
 												>
-													{[
-														'member',
-														'moderator',
-														'chapter_admin',
-														'state_admin',
-														'super_admin',
-													]
+													{(action === 'demote'
+														? ['member']
+														: [
+																'member',
+																'moderator',
+																'chapter_admin',
+																'state_admin',
+																'super_admin',
+															]
+													)
 														.filter(canAssignRole)
 														.map((role) => (
 															<option
@@ -2071,27 +2366,84 @@ export function Members() {
 															</option>
 														))}
 												</select>
-												<select
-													aria-label={`Position for ${member.full_name}`}
-													value={selectedPositions[member.id] || ''}
-													onChange={(event) =>
-														setSelectedPositions((current) => ({
-															...current,
-															[member.id]: event.target.value,
-														}))
-													}
-												>
-													<option value=''>No position change</option>
-													{positions.map((position) => (
-														<option
-															value={position.id}
-															key={position.id}
-														>
-															{position.title} ({position.scope})
-														</option>
-													))}
-												</select>
 											</>
+										)}
+
+										{action === 'chapter' && (
+											<select
+												aria-label={`Chapter for ${member.full_name}`}
+												value={selectedChapters[member.id] || ''}
+												onChange={(event) =>
+													setSelectedChapters((current) => ({
+														...current,
+														[member.id]: event.target.value,
+													}))
+												}
+											>
+												<option value=''>Choose chapter</option>
+												{chapters.map((chapter) => (
+													<option value={chapter.id} key={chapter.id}>
+														{chapter.name}
+													</option>
+												))}
+											</select>
+										)}
+
+										{(action === 'assign_position' ||
+											action === 'remove_position') && (
+											<select
+												aria-label={`Position for ${member.full_name}`}
+												value={selectedPositions[member.id] || ''}
+												onChange={(event) =>
+													setSelectedPositions((current) => ({
+														...current,
+														[member.id]: event.target.value,
+													}))
+												}
+											>
+												<option value=''>Choose position</option>
+												{positions.map((position) => (
+													<option value={position.id} key={position.id}>
+														{position.title} ({position.scope})
+													</option>
+												))}
+											</select>
+										)}
+
+										{(action === 'group_admin' ||
+											action === 'remove_group') && (
+											<select
+												aria-label={`Group for ${member.full_name}`}
+												value={selectedGroups[member.id] || ''}
+												onChange={(event) =>
+													setSelectedGroups((current) => ({
+														...current,
+														[member.id]: event.target.value,
+													}))
+												}
+											>
+												<option value=''>Choose group</option>
+												{groups.map((group) => (
+													<option value={group.id} key={group.id}>
+														{group.name}
+													</option>
+												))}
+											</select>
+										)}
+
+										{action === 'notify_member' && (
+											<div className='admin-notification-fields'>
+												<input
+													value={notificationTitle}
+													onChange={(event) => setNotificationTitle(event.target.value)}
+													placeholder='Notification title'
+												/>
+												<textarea
+													value={notificationBody}
+													onChange={(event) => setNotificationBody(event.target.value)}
+													placeholder='Notification message'
+												/>
+											</div>
 										)}
 
 										<button
@@ -2108,12 +2460,14 @@ export function Members() {
 														? 'approved'
 														: action === 'suspend'
 															? 'suspended'
+															: action === 'restore'
+																? 'approved'
+																: action === 'reject'
+																	? 'rejected'
 															: undefined,
-													action === 'promote'
+													action === 'promote' || action === 'demote'
 														? selectedRoles[member.id] ||
-															(member.role === 'member'
-																? 'moderator'
-																: member.role)
+															(action === 'demote' ? 'member' : 'moderator')
 														: undefined,
 												)
 											}
@@ -2122,9 +2476,31 @@ export function Members() {
 												? 'Saving...'
 												: action === 'approve'
 													? 'Approve'
-													: action === 'promote'
-														? 'Apply'
-														: 'Suspend'}
+													: action === 'reject'
+														? 'Reject'
+														: action === 'suspend'
+															? 'Suspend'
+															: action === 'restore'
+																? 'Restore'
+																: action === 'promote'
+																	? 'Apply role'
+																	: action === 'demote'
+																		? 'Demote'
+																		: action === 'chapter'
+																			? 'Change chapter'
+																			: action === 'assign_position'
+																				? 'Assign'
+																				: action === 'remove_position'
+																					? 'Remove'
+																					: action === 'group_admin'
+																						? 'Make admin'
+																						: action === 'remove_group'
+																							? 'Remove'
+																							: action === 'notify_member'
+																								? 'Send'
+																								: action === 'mark_read'
+																									? 'Mark read'
+																									: 'Delete'}
 										</button>
 									</div>
 								))
@@ -2236,6 +2612,47 @@ export function Notifications() {
 		}
 	}
 
+	async function clearNotifications() {
+		if (!supabase || !user) return;
+		if (!window.confirm('Clear all notifications? This cannot be undone.')) return;
+
+		try {
+			const { error: deleteError } = await supabase
+				.from('notifications')
+				.delete()
+				.eq('member_id', user.id);
+
+			if (deleteError) throw deleteError;
+
+			setNotifications([]);
+			window.dispatchEvent(new Event('apym-notifications-updated'));
+			notify('All notifications cleared.');
+		} catch (deleteError) {
+			setError(getError(deleteError));
+		}
+	}
+
+	async function deleteNotification(notification: NotificationItem) {
+		if (!supabase || !user) return;
+
+		try {
+			const { error: deleteError } = await supabase
+				.from('notifications')
+				.delete()
+				.eq('id', notification.id)
+				.eq('member_id', user.id);
+
+			if (deleteError) throw deleteError;
+
+			setNotifications((current) =>
+				current.filter((item) => item.id !== notification.id),
+			);
+			window.dispatchEvent(new Event('apym-notifications-updated'));
+		} catch (deleteError) {
+			setError(getError(deleteError));
+		}
+	}
+
 	return (
 		<>
 			<PageHead
@@ -2243,18 +2660,28 @@ export function Notifications() {
 				title='Notifications'
 				text='Important APYM updates, community activity and birthday messages.'
 			/>
-			{notifications.some((notification) => !notification.read_at) && (
+			{notifications.length > 0 && (
 				<div className='notification-toolbar'>
 					<span>
-						{notifications.filter((notification) => !notification.read_at).length}{' '}
-						unread
+						{notifications.filter((notification) => !notification.read_at).length}{' '}unread
 					</span>
-					<button
-						className='btn-soft'
-						onClick={() => void markAllRead()}
-					>
-						Mark all read
-					</button>
+					<div className='notification-toolbar-actions'>
+						{notifications.some((notification) => !notification.read_at) && (
+							<button
+								className='btn-soft'
+								onClick={() => void markAllRead()}
+							>
+								Mark all read
+							</button>
+						)}
+						<button
+							className='notification-clear-button'
+							onClick={() => void clearNotifications()}
+						>
+							<Trash2 size={14} />
+							Clear all
+						</button>
+					</div>
 				</div>
 			)}
 			<ErrorMessage message={error} />
@@ -2296,6 +2723,14 @@ export function Notifications() {
 									Mark read
 								</button>
 							)}
+							<button
+								className='notification-delete-button'
+								onClick={() => void deleteNotification(notification)}
+								aria-label={`Delete notification: ${notification.title}`}
+								title='Delete notification'
+							>
+								<Trash2 size={14} />
+							</button>
 						</div>
 					))}
 				</div>

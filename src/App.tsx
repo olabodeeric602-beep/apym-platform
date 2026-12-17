@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 
 import { StoreProvider, useStore } from './lib/store';
 import AppShell from './components/AppShell';
@@ -84,6 +84,9 @@ function PageLoader() {
 // Notification toast
 function Toast() {
 	const { notice } = useStore();
+	const location = useLocation();
+
+	if (!location.pathname.startsWith('/app')) return null;
 
 	return notice ? <div className='toast-message'>{notice}</div> : null;
 }

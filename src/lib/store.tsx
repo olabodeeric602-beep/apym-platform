@@ -177,6 +177,7 @@ async function checkBirthday(
 	setNotice(
 		`Happy birthday, ${profile.name}! Your APYM community celebrates you today.`,
 	);
+	window.setTimeout(() => setNotice(''), 4500);
 
 	const notificationKey = `apym-birthday-notifications:${profile.id}:${new Date().toISOString().slice(0, 10)}`;
 	if (localStorage.getItem(notificationKey)) return;
