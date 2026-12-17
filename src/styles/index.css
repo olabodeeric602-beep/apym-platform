@@ -1093,6 +1093,112 @@
 	display: none;
 }
 
+:root[data-color-mode='dark'] .app-shell .notification-list > div {
+	background: #19262e;
+	color: #e7efec;
+}
+
+:root[data-color-mode='dark'] .app-shell .notification-list > div.unread {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 13%, #19262e);
+}
+
+:root[data-color-mode='dark'] .app-shell .notification-list b,
+:root[data-color-mode='dark'] .app-shell .notification-title-link b {
+	color: #f1f7f5;
+}
+
+:root[data-color-mode='dark'] .app-shell .notification-title-link:hover b,
+:root[data-color-mode='dark'] .app-shell .notification-list small,
+:root[data-color-mode='dark'] .app-shell .notification-list time {
+	color: #b8c7c4;
+}
+
+:root[data-color-mode='dark'] .app-shell .notification-list .btn-soft,
+:root[data-color-mode='dark'] .app-shell .btn-soft,
+:root[data-color-mode='dark'] .app-shell .proposal-votes button,
+:root[data-color-mode='dark'] .app-shell .rsvp-actions button,
+:root[data-color-mode='dark'] .app-shell .theme-choice,
+:root[data-color-mode='dark'] .app-shell .admin-modal-close {
+	border-color: #34454e;
+	background: #121d24;
+	color: #dce7e3;
+}
+
+:root[data-color-mode='dark'] .app-shell .notification-list .btn-soft:hover,
+:root[data-color-mode='dark'] .app-shell .btn-soft:hover,
+:root[data-color-mode='dark'] .app-shell .proposal-votes button:hover,
+:root[data-color-mode='dark'] .app-shell .rsvp-actions button.active,
+:root[data-color-mode='dark'] .app-shell .theme-choice.selected {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 16%, #121d24);
+	color: #f1f7f5;
+}
+
+:root[data-color-mode='dark'] .app-shell .notification-toolbar,
+:root[data-color-mode='dark'] .app-shell .notification-toolbar span {
+	color: #b8c7c4;
+}
+
+:root[data-color-mode='dark'] .app-shell .member-card,
+:root[data-color-mode='dark'] .app-shell .event-card,
+:root[data-color-mode='dark'] .app-shell .group-card,
+:root[data-color-mode='dark'] .app-shell .idea-card,
+:root[data-color-mode='dark'] .app-shell .post-preview,
+:root[data-color-mode='dark'] .app-shell .comment-item,
+:root[data-color-mode='dark'] .app-shell .chapter-row,
+:root[data-color-mode='dark'] .app-shell .profile-summary,
+:root[data-color-mode='dark'] .app-shell .profile-form,
+:root[data-color-mode='dark'] .app-shell .settings-card {
+	border-color: #34454e;
+	background: #19262e;
+	color: #e7efec;
+}
+
+:root[data-color-mode='dark'] .app-shell .comment-box input,
+:root[data-color-mode='dark'] .app-shell .compose textarea,
+:root[data-color-mode='dark'] .app-shell .proposal-form textarea,
+:root[data-color-mode='dark'] .app-shell .event-form input,
+:root[data-color-mode='dark'] .app-shell .event-form textarea,
+:root[data-color-mode='dark'] .app-shell .proposal-admin select,
+:root[data-color-mode='dark'] .app-shell .create-group input {
+	border-color: #34454e;
+	background: #121d24;
+	color: #e7efec;
+}
+
+:root[data-color-mode='dark'] .app-shell .member-card span,
+:root[data-color-mode='dark'] .app-shell .profile-role,
+:root[data-color-mode='dark'] .app-shell .chapter-row > span,
+:root[data-color-mode='dark'] .app-shell .group-symbol,
+:root[data-color-mode='dark'] .app-shell .stat-icon,
+:root[data-color-mode='dark'] .app-shell .feature-orb {
+	border: 1px solid color-mix(in srgb, var(--accent) 45%, #34454e);
+	background: color-mix(in srgb, var(--accent) 14%, #19262e);
+	color: #dceff5;
+}
+
+:root[data-color-mode='dark'] .app-shell .member-card p,
+:root[data-color-mode='dark'] .app-shell .event-card p,
+:root[data-color-mode='dark'] .app-shell .group-card p,
+:root[data-color-mode='dark'] .app-shell .idea-card p,
+:root[data-color-mode='dark'] .app-shell .proposal-form p,
+:root[data-color-mode='dark'] .app-shell .privacy-note p,
+:root[data-color-mode='dark'] .app-shell .empty-state p,
+:root[data-color-mode='dark'] .app-shell .chapter-row small,
+:root[data-color-mode='dark'] .app-shell .comment-item small {
+	color: #b8c7c4;
+}
+
+.site-nav {
+	position: fixed;
+	width: 100%;
+	background: rgba(8, 20, 38, 0.94);
+	backdrop-filter: blur(14px);
+	-webkit-backdrop-filter: blur(14px);
+	box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 .member-admin-actions {
 	display: flex;
 	flex-wrap: wrap;
