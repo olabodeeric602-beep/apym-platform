@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
 	Heart,
 	MessageCircle,
@@ -33,6 +34,13 @@ type Profile = {
 	role: string;
 	chapter_label: string | null;
 	avatar_url: string | null;
+	membership_status?: 'pending' | 'approved' | 'rejected' | 'suspended';
+};
+
+type Position = {
+	id: string;
+	title: string;
+	scope: string;
 };
 
 type FeedPost = {
@@ -424,12 +432,25 @@ export function Feed() {
 					title: 'APYM Community',
 					text: shareText,
 				});
+				notify('Post shared.');
 			} else {
+				if (!navigator.clipboard) {
+					throw new Error('Sharing is not supported by this browser.');
+				}
+
 				await navigator.clipboard.writeText(shareText);
 				notify('Post copied. You can now share it.');
 			}
-		} catch {
-			// Sharing may be cancelled by the user.
+		} catch (shareError) {
+			if (shareError instanceof DOMException && shareError.name === 'AbortError') {
+				return;
+			}
+
+			notify(
+				shareError instanceof Error
+					? shareError.message
+					: 'Unable to share this post.',
+			);
 		}
 	}
 
@@ -1750,8 +1771,15 @@ export function Events() {
 export function Members() {
 	const { user } = useStore();
 	const [members, setMembers] = useState<Profile[]>([]);
+	const [adminMembers, setAdminMembers] = useState<Profile[]>([]);
+	const [positions, setPositions] = useState<Position[]>([]);
+	const [action, setAction] = useState<'approve' | 'promote' | 'suspend' | null>(null);
+	const [selectedRoles, setSelectedRoles] = useState<Record<string, string>>({});
+	const [selectedPositions, setSelectedPositions] = useState<Record<string, string>>({});
+	const [savingMember, setSavingMember] = useState('');
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState('');
+	const isAdmin = isAdminRole(user?.role);
 
 	const loadMembers = useCallback(async () => {
 		if (!supabase || !user) return;
@@ -1761,22 +1789,137 @@ export function Members() {
 		try {
 			const { data, error: membersError } = await supabase
 				.from('profiles')
-				.select('id, full_name, role, chapter_label, avatar_url')
+				.select(
+					'id, full_name, role, chapter_label, avatar_url, membership_status',
+				)
 				.eq('membership_status', 'approved')
 				.order('full_name', { ascending: true });
 
 			if (membersError) throw membersError;
 			setMembers((data || []) as Profile[]);
+			if (isAdmin) {
+				const [allMembers, positionRows] = await Promise.all([
+					supabase
+						.from('profiles')
+						.select(
+							'id, full_name, role, chapter_label, avatar_url, membership_status',
+						)
+						.order('full_name', { ascending: true }),
+					supabase
+						.from('positions')
+						.select('id, title, scope')
+						.order('title', { ascending: true }),
+				]);
+
+				if (allMembers.error) throw allMembers.error;
+				if (positionRows.error) throw positionRows.error;
+				setAdminMembers((allMembers.data || []) as Profile[]);
+				setPositions((positionRows.data || []) as Position[]);
+			}
 		} catch (loadError) {
 			setError(getError(loadError));
 		} finally {
 			setLoading(false);
 		}
-	}, [user]);
+	}, [isAdmin, user]);
 
 	useEffect(() => {
 		void loadMembers();
 	}, [loadMembers]);
+
+	function closeAction() {
+		setAction(null);
+		setSelectedRoles({});
+		setSelectedPositions({});
+	}
+
+	function canAssignRole(role: string) {
+		if (user?.role === 'super_admin') return true;
+		if (user?.role === 'state_admin') {
+			return role !== 'super_admin';
+		}
+		if (user?.role === 'chapter_admin') {
+			return ['member', 'moderator', 'chapter_admin'].includes(role);
+		}
+		return false;
+	}
+
+	async function updateMember(
+		member: Profile,
+		status?: 'approved' | 'suspended',
+		role?: string,
+	) {
+		if (!supabase || !user || !isAdmin) return;
+
+		setSavingMember(member.id);
+		setError('');
+
+		try {
+			const update: { membership_status?: string; role?: string } = {};
+			if (status) update.membership_status = status;
+			if (role) update.role = role;
+
+			if (Object.keys(update).length > 0) {
+				const { error: updateError } = await supabase
+					.from('profiles')
+					.update(update)
+					.eq('id', member.id);
+
+				if (updateError) throw updateError;
+			}
+
+			const positionId = selectedPositions[member.id];
+			if (action === 'promote' && positionId) {
+				const { error: positionError } = await supabase
+					.from('member_positions')
+					.insert({
+						member_id: member.id,
+						position_id: positionId,
+						appointed_by: user.id,
+						chapter_id: null,
+					});
+
+				if (positionError) throw positionError;
+			}
+
+			const title =
+				action === 'approve'
+					? 'Membership approved'
+					: action === 'suspend'
+						? 'Membership suspended'
+						: 'Role updated';
+			const body =
+				action === 'approve'
+					? 'Your APYM membership has been approved. Welcome to the member community.'
+					: action === 'suspend'
+						? 'Your APYM membership has been suspended. Contact an administrator for assistance.'
+						: `Your APYM role has been updated to ${role?.replace('_', ' ') || 'the selected role'}.`;
+
+			await supabase.from('notifications').insert({
+				member_id: member.id,
+				title,
+				body,
+				link: '/app/notifications',
+			});
+
+			await loadMembers();
+		} catch (updateError) {
+			setError(getError(updateError));
+		} finally {
+			setSavingMember('');
+		}
+	}
+
+	const actionMembers =
+		action === 'approve'
+			? adminMembers.filter((member) => member.membership_status === 'pending')
+			: action === 'suspend'
+				? adminMembers.filter((member) =>
+						member.membership_status === 'approved',
+					)
+				: adminMembers.filter((member) =>
+						member.membership_status === 'approved',
+					);
 
 	return (
 		<>
@@ -1785,6 +1928,33 @@ export function Members() {
 				title='Member directory'
 				text='Approved members across the APYM network.'
 			/>
+			{isAdmin && (
+				<div className='member-admin-actions'>
+					<button
+						className='btn-soft'
+						onClick={() => setAction('approve')}
+					>
+						Approve members
+						<span className='admin-action-count'>
+							{adminMembers.filter(
+								(member) => member.membership_status === 'pending',
+							).length}
+						</span>
+					</button>
+					<button
+						className='btn-soft'
+						onClick={() => setAction('promote')}
+					>
+						Promote / assign position
+					</button>
+					<button
+						className='btn-soft admin-suspend'
+						onClick={() => setAction('suspend')}
+					>
+						Suspend members
+					</button>
+				</div>
+			)}
 			<ErrorMessage message={error} />
 			{loading ? (
 				<LoadingMessage text='Loading members...' />
@@ -1805,6 +1975,162 @@ export function Members() {
 							<span>{member.role.replace('_', ' ')}</span>
 						</article>
 					))}
+				</div>
+			)}
+
+			{action && (
+				<div
+					className='admin-modal-backdrop'
+					role='presentation'
+					onMouseDown={(event) => {
+						if (event.target === event.currentTarget) closeAction();
+					}}
+				>
+					<div
+						className='admin-action-modal'
+						role='dialog'
+						aria-modal='true'
+						aria-labelledby='member-action-title'
+					>
+						<div className='admin-modal-header'>
+							<div>
+								<span className='section-kicker'>MEMBER MANAGEMENT</span>
+								<h2 id='member-action-title'>
+									{action === 'approve'
+										? 'Approve pending members'
+										: action === 'promote'
+											? 'Promote members'
+											: 'Suspend members'}
+								</h2>
+							</div>
+							<button
+								type='button'
+								className='admin-modal-close'
+								onClick={closeAction}
+								aria-label='Close member management'
+							>
+								×
+							</button>
+						</div>
+
+						<div className='admin-member-list'>
+							{actionMembers.length === 0 ? (
+								<div className='admin-member-empty'>
+									No users are available for this action.
+								</div>
+							) : (
+								actionMembers.map((member) => (
+									<div
+										className='admin-member-row'
+										key={member.id}
+									>
+										<Avatar
+											className='admin-member-avatar'
+											imagePath={member.avatar_url}
+											name={member.full_name}
+										/>
+										<div className='admin-member-name'>
+											<b>{member.full_name}</b>
+											<small>
+												{member.chapter_label || 'APYM'} ·{' '}
+												{member.role.replace('_', ' ')}
+											</small>
+										</div>
+
+										{action === 'promote' && (
+											<>
+												<select
+													aria-label={`Role for ${member.full_name}`}
+													value={
+														selectedRoles[member.id] ||
+														(member.role === 'member'
+															? 'moderator'
+															: member.role)
+													}
+													onChange={(event) =>
+														setSelectedRoles((current) => ({
+															...current,
+															[member.id]: event.target.value,
+														}))
+													}
+												>
+													{[
+														'member',
+														'moderator',
+														'chapter_admin',
+														'state_admin',
+														'super_admin',
+													]
+														.filter(canAssignRole)
+														.map((role) => (
+															<option
+																value={role}
+																key={role}
+															>
+																{role.replace('_', ' ')}
+															</option>
+														))}
+												</select>
+												<select
+													aria-label={`Position for ${member.full_name}`}
+													value={selectedPositions[member.id] || ''}
+													onChange={(event) =>
+														setSelectedPositions((current) => ({
+															...current,
+															[member.id]: event.target.value,
+														}))
+													}
+												>
+													<option value=''>No position change</option>
+													{positions.map((position) => (
+														<option
+															value={position.id}
+															key={position.id}
+														>
+															{position.title} ({position.scope})
+														</option>
+													))}
+												</select>
+											</>
+										)}
+
+										<button
+											className={
+												action === 'suspend'
+													? 'admin-member-button danger'
+													: 'admin-member-button'
+											}
+											disabled={savingMember === member.id}
+											onClick={() =>
+												void updateMember(
+													member,
+													action === 'approve'
+														? 'approved'
+														: action === 'suspend'
+															? 'suspended'
+															: undefined,
+													action === 'promote'
+														? selectedRoles[member.id] ||
+															(member.role === 'member'
+																? 'moderator'
+																: member.role)
+														: undefined,
+												)
+											}
+										>
+											{savingMember === member.id
+												? 'Saving...'
+												: action === 'approve'
+													? 'Approve'
+													: action === 'promote'
+														? 'Apply'
+														: 'Suspend'}
+										</button>
+									</div>
+								))
+							)}
+						</div>
+					</div>
 				</div>
 			)}
 		</>
@@ -1846,6 +2172,32 @@ export function Notifications() {
 		void loadNotifications();
 	}, [loadNotifications]);
 
+	useEffect(() => {
+		if (!supabase || !user) return;
+
+		const client = supabase;
+		const channel = client
+			.channel(`notifications-${user.id}`)
+			.on(
+				'postgres_changes',
+				{
+					event: '*',
+					schema: 'public',
+					table: 'notifications',
+					filter: `member_id=eq.${user.id}`,
+				},
+				() => {
+					void loadNotifications();
+					window.dispatchEvent(new Event('apym-notifications-updated'));
+				},
+			)
+			.subscribe();
+
+		return () => {
+			void client.removeChannel(channel);
+		};
+	}, [loadNotifications, user]);
+
 	async function markRead(notification: NotificationItem) {
 		if (!supabase || !user || notification.read_at) return;
 		try {
@@ -1857,7 +2209,28 @@ export function Notifications() {
 
 			if (updateError) throw updateError;
 			await loadNotifications();
+			window.dispatchEvent(new Event('apym-notifications-updated'));
 			notify('Notification marked as read.');
+		} catch (readError) {
+			setError(getError(readError));
+		}
+	}
+
+	async function markAllRead() {
+		if (!supabase || !user) return;
+
+		try {
+			const { error: updateError } = await supabase
+				.from('notifications')
+				.update({ read_at: new Date().toISOString() })
+				.eq('member_id', user.id)
+				.is('read_at', null);
+
+			if (updateError) throw updateError;
+
+			await loadNotifications();
+			window.dispatchEvent(new Event('apym-notifications-updated'));
+			notify('All notifications marked as read.');
 		} catch (readError) {
 			setError(getError(readError));
 		}
@@ -1870,6 +2243,20 @@ export function Notifications() {
 				title='Notifications'
 				text='Important APYM updates, community activity and birthday messages.'
 			/>
+			{notifications.some((notification) => !notification.read_at) && (
+				<div className='notification-toolbar'>
+					<span>
+						{notifications.filter((notification) => !notification.read_at).length}{' '}
+						unread
+					</span>
+					<button
+						className='btn-soft'
+						onClick={() => void markAllRead()}
+					>
+						Mark all read
+					</button>
+				</div>
+			)}
 			<ErrorMessage message={error} />
 			{loading ? (
 				<LoadingMessage text='Loading notifications...' />
@@ -1888,7 +2275,16 @@ export function Notifications() {
 						>
 							<Bell />
 							<span>
-								<b>{notification.title}</b>
+								{notification.link ? (
+									<Link
+										className='notification-title-link'
+										to={notification.link}
+									>
+										<b>{notification.title}</b>
+									</Link>
+								) : (
+									<b>{notification.title}</b>
+								)}
 								<small>{notification.body}</small>
 							</span>
 							<time>{formatDate(notification.created_at)}</time>

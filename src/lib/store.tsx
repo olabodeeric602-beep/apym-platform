@@ -60,17 +60,26 @@ const Ctx = createContext<Store | null>(null);
 
 function applyTheme(value: string) {
 	const root = document.documentElement;
+	const namedAccents: Record<string, string> = {
+		green: '#10b981',
+		blue: '#38a6f4',
+		violet: '#a78bfa',
+		amber: '#f5bd43',
+	};
 
 	if (/^#[0-9a-f]{6}$/i.test(value)) {
 		root.dataset.theme = 'custom';
 		root.style.setProperty('--accent', value);
 		root.style.setProperty('--accent-soft', `${value}20`);
+		root.style.setProperty('--accent-border', `${value}55`);
 		return;
 	}
 
 	root.dataset.theme = value;
-	root.style.removeProperty('--accent');
-	root.style.removeProperty('--accent-soft');
+	const accent = namedAccents[value] || namedAccents.green;
+	root.style.setProperty('--accent', accent);
+	root.style.setProperty('--accent-soft', `${accent}20`);
+	root.style.setProperty('--accent-border', `${accent}55`);
 }
 
 function isValidRole(value: unknown): value is PlatformRole {
@@ -169,6 +178,9 @@ async function checkBirthday(
 		`Happy birthday, ${profile.name}! Your APYM community celebrates you today.`,
 	);
 
+	const notificationKey = `apym-birthday-notifications:${profile.id}:${new Date().toISOString().slice(0, 10)}`;
+	if (localStorage.getItem(notificationKey)) return;
+
 	const { error } = await client.rpc('create_birthday_notifications');
 
 	if (error) {
@@ -176,7 +188,11 @@ async function checkBirthday(
 			'Birthday notification generation was unavailable:',
 			error,
 		);
+		return;
 	}
+
+	localStorage.setItem(notificationKey, 'generated');
+	window.dispatchEvent(new Event('apym-notifications-updated'));
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
