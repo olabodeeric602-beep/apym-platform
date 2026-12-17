@@ -785,30 +785,176 @@ export function Feed() {
 
 									{showComments && (
 										<div className='comment-section'>
-											{postComments.map((comment) => (
-												<div
-													className='comment-item'
-													key={comment.id}
-												>
-													<Avatar
-														className='comment-avatar'
-														imagePath={comment.author?.avatar_url}
-														name={comment.author?.full_name || 'APYM member'}
-														onClick={() =>
-															nav(
-																comment.author_id === user?.id
-																	? '/app/profile'
-																	: `/app/profile/${comment.author_id}`,
+											{postComments
+												.filter((comment) => !comment.parent_comment_id)
+												.map((comment) => (
+													<div
+														className='comment-thread'
+														key={comment.id}
+													>
+														<div className='comment-item'>
+															<Avatar
+																className='comment-avatar'
+																imagePath={comment.author?.avatar_url}
+																name={comment.author?.full_name || 'APYM member'}
+																onClick={() =>
+																	nav(
+																		comment.author_id === user?.id
+																			? '/app/profile'
+																			: `/app/profile/${comment.author_id}`,
+																	)
+																}
+															/>
+															<div className='comment-main'>
+																<b>
+																	{comment.author?.full_name || 'APYM Member'}
+																</b>
+																{editingCommentId === comment.id ? (
+																	<div className='comment-edit-box'>
+																		<textarea
+																			value={editingCommentContent}
+																			onChange={(event) =>
+																				setEditingCommentContent(
+																					event.target.value,
+																				)
+																			}
+																		/>
+																		<div>
+																			<button
+																				onClick={() => setEditingCommentId(null)}
+																			>
+																				Cancel
+																			</button>
+																			<button
+																				onClick={() =>
+																					void saveCommentEdit(comment)
+																				}
+																				disabled={!editingCommentContent.trim()}
+																			>
+																				Save
+																			</button>
+																		</div>
+																	</div>
+																) : (
+																	<p>{comment.content}</p>
+																)}
+																<small>{formatDate(comment.created_at)}</small>
+																<div className='comment-actions'>
+																	<button
+																		onClick={() => void toggleCommentLike(comment)}
+																	>
+																		<Heart
+																			size={13}
+																			fill={comment.liked ? 'currentColor' : 'none'}
+																		/>
+																		{comment.likes}
+																	</button>
+																	<button
+																		onClick={() =>
+																			setReplyTarget(
+																				replyTarget === comment.id
+																					? null
+																					: comment.id,
+																			)
+																		}
+																	>
+																		Reply
+																	</button>
+																	{comment.author_id === user?.id && (
+																		<button
+																			onClick={() => {
+																				setEditingCommentId(comment.id);
+																				setEditingCommentContent(comment.content);
+																			}}
+																		>
+																			Edit
+																		</button>
+																	)}
+																</div>
+															</div>
+														</div>
+
+														{postComments
+															.filter(
+																(reply) =>
+																	reply.parent_comment_id === comment.id,
 															)
-														}
-													/>
-													<div>
-														<b>{comment.author?.full_name || 'APYM Member'}</b>
-														<p>{comment.content}</p>
-														<small>{formatDate(comment.created_at)}</small>
+															.map((reply) => (
+																<div
+																	className='comment-item comment-reply'
+																	key={reply.id}
+																>
+																	<Avatar
+																		className='comment-avatar'
+																		imagePath={reply.author?.avatar_url}
+																		name={
+																			reply.author?.full_name || 'APYM member'
+																		}
+																		onClick={() =>
+																			nav(
+																				reply.author_id === user?.id
+																					? '/app/profile'
+																					: `/app/profile/${reply.author_id}`,
+																			)
+																		}
+																	/>
+																	<div className='comment-main'>
+																		<b>
+																			{reply.author?.full_name || 'APYM Member'}
+																		</b>
+																		<p>{reply.content}</p>
+																		<small>{formatDate(reply.created_at)}</small>
+																		<div className='comment-actions'>
+																			<button
+																				onClick={() => void toggleCommentLike(reply)}
+																			>
+																				<Heart
+																					size={13}
+																					fill={reply.liked ? 'currentColor' : 'none'}
+																				/>
+																				{reply.likes}
+																			</button>
+																			{reply.author_id === user?.id && (
+																				<button
+																					onClick={() => {
+																						setEditingCommentId(reply.id);
+																						setEditingCommentContent(reply.content);
+																					}}
+																				>
+																					Edit
+																				</button>
+																			)}
+																		</div>
+																	</div>
+																</div>
+															))}
+
+														{replyTarget === comment.id && (
+															<div className='comment-reply-box'>
+																<input
+																	value={replyInputs[comment.id] || ''}
+																	onChange={(event) =>
+																		setReplyInputs((current) => ({
+																			...current,
+																			[comment.id]: event.target.value,
+																		}))
+																	}
+																	placeholder={`Reply to ${
+																		comment.author?.full_name || 'member'
+																	}...`}
+																/>
+																<button
+																	onClick={() =>
+																		void submitReply(post.id, comment.id)
+																	}
+																	disabled={!replyInputs[comment.id]?.trim()}
+																>
+																	Reply
+																</button>
+															</div>
+														)}
 													</div>
-												</div>
-											))}
+												))}
 
 											{postComments.length === 0 && (
 												<small>No comments yet. Start the conversation.</small>
