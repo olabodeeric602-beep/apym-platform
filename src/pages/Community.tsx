@@ -29,6 +29,7 @@ import { useStore } from '../lib/store';
 import { chapters } from '../lib/data';
 import { supabase } from '../lib/supabase';
 import Avatar from '../components/Avatar';
+import ConfirmModal from '../components/ConfirmModal';
 
 type Profile = {
 	id: string;
@@ -157,6 +158,13 @@ type NotificationItem = {
 	created_at: string;
 };
 
+type ConfirmationState = {
+	title: string;
+	message: string;
+	confirmLabel: string;
+	action: () => void | Promise<void>;
+};
+
 const isAdminRole = (role?: string) =>
 	role === 'super_admin' || role === 'state_admin' || role === 'chapter_admin';
 
@@ -246,6 +254,7 @@ export function Feed() {
 	const [loading, setLoading] = useState(true);
 	const [publishing, setPublishing] = useState(false);
 	const [error, setError] = useState('');
+	const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
 
 	const approved = user?.membershipStatus === 'approved';
 
@@ -688,7 +697,6 @@ export function Feed() {
 
 	async function deletePost(post: FeedPost) {
 		if (!supabase || !user || post.author_id !== user.id) return;
-		if (!window.confirm('Delete this post? This cannot be undone.')) return;
 
 		try {
 			const mediaPath = post.media_path || post.image_path;
@@ -714,7 +722,6 @@ export function Feed() {
 
 	async function deleteComment(comment: FeedComment) {
 		if (!supabase || !user || comment.author_id !== user.id) return;
-		if (!window.confirm('Delete this comment or reply?')) return;
 
 		try {
 			const { error: deleteError } = await supabase
@@ -896,7 +903,15 @@ export function Feed() {
 												</button>
 												<button
 													className='post-delete-button'
-													onClick={() => void deletePost(post)}
+													onClick={() =>
+														setConfirmation({
+															title: 'Delete this post?',
+															message:
+																'This permanently removes the post and its media. This action cannot be undone.',
+															confirmLabel: 'Delete post',
+															action: () => deletePost(post),
+														})
+													}
 													aria-label='Delete post'
 												>
 													<Trash2 size={14} />
@@ -1069,7 +1084,15 @@ export function Feed() {
 																				Edit
 																			</button>
 																			<button
-																				onClick={() => void deleteComment(comment)}
+																				onClick={() =>
+																					setConfirmation({
+																						title: 'Delete this comment?',
+																						message:
+																							'This permanently removes the comment and its replies. This action cannot be undone.',
+																						confirmLabel: 'Delete comment',
+																						action: () => deleteComment(comment),
+																					})
+																				}
 																			>
 																				Delete
 																			</button>
@@ -1181,7 +1204,15 @@ export function Feed() {
 																						Edit
 																					</button>
 																					<button
-																						onClick={() => void deleteComment(reply)}
+																						onClick={() =>
+																							setConfirmation({
+																								title: 'Delete this reply?',
+																								message:
+																									'This reply and any nested replies will be permanently removed.',
+																								confirmLabel: 'Delete reply',
+																								action: () => deleteComment(reply),
+																							})
+																						}
 																					>
 																						Delete
 																					</button>
@@ -1214,6 +1245,7 @@ export function Feed() {
 																		</button>
 																	</div>
 																)}
+
 																</>
 															))}
 
@@ -1299,6 +1331,20 @@ export function Feed() {
 					))}
 				</aside>
 			</div>
+
+			<ConfirmModal
+				open={Boolean(confirmation)}
+				title={confirmation?.title || 'Confirm action'}
+				message={confirmation?.message || 'Please confirm this action.'}
+				confirmLabel={confirmation?.confirmLabel || 'Confirm'}
+				danger
+				onConfirm={() => {
+					const action = confirmation?.action;
+					setConfirmation(null);
+					void action?.();
+				}}
+				onCancel={() => setConfirmation(null)}
+			/>
 		</>
 	);
 }
@@ -3276,6 +3322,7 @@ export function Notifications() {
 	const [error, setError] = useState('');
 	const [clearing, setClearing] = useState(false);
 	const [deletingId, setDeletingId] = useState<string | null>(null);
+	const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
 
 	const loadNotifications = useCallback(async () => {
 		if (!supabase || !user) return;
@@ -3384,7 +3431,6 @@ export function Notifications() {
 
 	async function clearNotifications() {
 		if (!supabase || !user) return;
-		if (!window.confirm('Clear all notifications? This cannot be undone.')) return;
 
 		setClearing(true);
 		setError('');
@@ -3468,7 +3514,15 @@ export function Notifications() {
 						)}
 						<button
 							className='notification-clear-button'
-							onClick={() => void clearNotifications()}
+							onClick={() =>
+								setConfirmation({
+									title: 'Clear all notifications?',
+									message:
+										'Every notification in your inbox will be permanently removed.',
+									confirmLabel: 'Clear all',
+									action: clearNotifications,
+								})
+							}
 							disabled={clearing}
 						>
 							{clearing ? <Loader2 size={14} className='spin' /> : <Trash2 size={14} />}
@@ -3518,7 +3572,14 @@ export function Notifications() {
 							)}
 							<button
 								className='notification-delete-button'
-								onClick={() => void deleteNotification(notification)}
+								onClick={() =>
+									setConfirmation({
+										title: 'Delete notification?',
+										message: 'This notification will be permanently removed.',
+										confirmLabel: 'Delete',
+										action: () => deleteNotification(notification),
+									})
+								}
 								aria-label={`Delete notification: ${notification.title}`}
 								title='Delete notification'
 								disabled={deletingId === notification.id}
@@ -3533,6 +3594,19 @@ export function Notifications() {
 					))}
 				</div>
 			)}
+			<ConfirmModal
+				open={Boolean(confirmation)}
+				title={confirmation?.title || 'Confirm action'}
+				message={confirmation?.message || 'Please confirm this action.'}
+				confirmLabel={confirmation?.confirmLabel || 'Confirm'}
+				danger
+				onConfirm={() => {
+					const action = confirmation?.action;
+					setConfirmation(null);
+					void action?.();
+				}}
+				onCancel={() => setConfirmation(null)}
+			/>
 		</>
 	);
 }

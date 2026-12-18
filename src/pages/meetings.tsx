@@ -27,9 +27,17 @@ import './meetings.css';
 
 import { useStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
+import ConfirmModal from '../components/ConfirmModal';
 
 type MeetingStatus = 'scheduled' | 'live' | 'ended' | 'cancelled';
 type AccessLevel = 'leadership' | 'chapter' | 'all_members';
+
+type MeetingConfirmation = {
+	title: string;
+	message: string;
+	confirmLabel: string;
+	action: () => void | Promise<void>;
+};
 
 type Meeting = {
 	id: string;
@@ -288,6 +296,8 @@ export default function Meetings() {
 
 	const [activeRoom, setActiveRoom] = useState<MeetingAccess | null>(null);
 	const [endingRoom, setEndingRoom] = useState(false);
+	const [confirmation, setConfirmation] =
+		useState<MeetingConfirmation | null>(null);
 
 	const loadMeetings = useCallback(async () => {
 		setLoading(true);
@@ -373,12 +383,6 @@ export default function Meetings() {
 	};
 
 	const handleStart = async (meeting: Meeting) => {
-		const confirmed = window.confirm(
-			`Start "${meeting.title}" now? Approved members with access will be able to join.`,
-		);
-
-		if (!confirmed) return;
-
 		setBusy(meeting.id);
 
 		try {
@@ -393,10 +397,6 @@ export default function Meetings() {
 	};
 
 	const handleEnd = async (meeting: Meeting) => {
-		const confirmed = window.confirm(`End "${meeting.title}" for everyone?`);
-
-		if (!confirmed) return;
-
 		setBusy(meeting.id);
 
 		try {
@@ -417,13 +417,6 @@ export default function Meetings() {
 
 	const handleDelete = async (meeting: Meeting) => {
 		if (!admin) return;
-
-		const confirmed = window.confirm(
-			`Delete "${meeting.title}" permanently? This removes it from Past Meetings and cannot be undone.`,
-		);
-
-		if (!confirmed) return;
-
 		setBusy(meeting.id);
 
 		try {
@@ -435,6 +428,33 @@ export default function Meetings() {
 		} finally {
 			setBusy(null);
 		}
+	};
+
+	const confirmStart = (meeting: Meeting) => {
+		setConfirmation({
+			title: 'Start this meeting?',
+			message: `Start "${meeting.title}" now? Eligible members will be able to join.`,
+			confirmLabel: 'Start meeting',
+			action: () => handleStart(meeting),
+		});
+	};
+
+	const confirmEnd = (meeting: Meeting) => {
+		setConfirmation({
+			title: 'End this meeting?',
+			message: `End "${meeting.title}" for everyone?`,
+			confirmLabel: 'End meeting',
+			action: () => handleEnd(meeting),
+		});
+	};
+
+	const confirmDelete = (meeting: Meeting) => {
+		setConfirmation({
+			title: 'Delete meeting record?',
+			message: `Permanently delete "${meeting.title}"? This cannot be undone.`,
+			confirmLabel: 'Delete record',
+			action: () => handleDelete(meeting),
+		});
 	};
 
 	const handleJoin = async (meeting: Meeting) => {
@@ -461,11 +481,6 @@ export default function Meetings() {
 
 	const handleRoomEnd = async () => {
 		if (!activeRoom || !admin) return;
-
-		const confirmed = window.confirm('End this meeting for every participant?');
-
-		if (!confirmed) return;
-
 		setEndingRoom(true);
 
 		try {
@@ -499,6 +514,7 @@ export default function Meetings() {
 
 	if (activeRoom) {
 		return (
+			<>
 			<section className='meeting-room-page'>
 				<div className='meeting-room-header'>
 					<div>
@@ -513,7 +529,14 @@ export default function Meetings() {
 						{admin && (
 							<button
 								className='meeting-button meeting-button-danger'
-								onClick={handleRoomEnd}
+								onClick={() =>
+									setConfirmation({
+										title: 'End this meeting?',
+										message: 'End the meeting for every participant?',
+										confirmLabel: 'End for everyone',
+										action: handleRoomEnd,
+									})
+								}
 								disabled={endingRoom}
 							>
 								{endingRoom ? (
@@ -558,10 +581,25 @@ export default function Meetings() {
 					Your meeting connection is secured by LiveKit.
 				</p>
 			</section>
+			<ConfirmModal
+				open={Boolean(confirmation)}
+				title={confirmation?.title || 'Confirm action'}
+				message={confirmation?.message || 'Please confirm this action.'}
+				confirmLabel={confirmation?.confirmLabel || 'Confirm'}
+				danger
+				onConfirm={() => {
+					const action = confirmation?.action;
+					setConfirmation(null);
+					void action?.();
+				}}
+				onCancel={() => setConfirmation(null)}
+			/>
+			</>
 		);
 	}
 
 	return (
+		<>
 		<section className='meetings-page'>
 			<div className='meetings-heading'>
 				<div>
@@ -767,10 +805,10 @@ export default function Meetings() {
 										meeting={meeting}
 										admin={admin}
 										busy={busy}
-										onStart={handleStart}
-										onEnd={handleEnd}
+										onStart={confirmStart}
+										onEnd={confirmEnd}
 										onJoin={handleJoin}
-										onDelete={handleDelete}
+										onDelete={confirmDelete}
 									/>
 								))}
 							</div>
@@ -804,10 +842,10 @@ export default function Meetings() {
 										meeting={meeting}
 										admin={admin}
 										busy={busy}
-										onStart={handleStart}
-										onEnd={handleEnd}
+										onStart={confirmStart}
+										onEnd={confirmEnd}
 										onJoin={handleJoin}
-										onDelete={handleDelete}
+										onDelete={confirmDelete}
 									/>
 								))}
 							</div>
@@ -839,10 +877,10 @@ export default function Meetings() {
 										meeting={meeting}
 										admin={admin}
 										busy={busy}
-										onStart={handleStart}
-										onEnd={handleEnd}
+										onStart={confirmStart}
+										onEnd={confirmEnd}
 										onJoin={handleJoin}
-										onDelete={handleDelete}
+										onDelete={confirmDelete}
 									/>
 								))}
 							</div>
@@ -859,5 +897,19 @@ export default function Meetings() {
 				</>
 			)}
 		</section>
+		<ConfirmModal
+			open={Boolean(confirmation)}
+			title={confirmation?.title || 'Confirm action'}
+			message={confirmation?.message || 'Please confirm this action.'}
+			confirmLabel={confirmation?.confirmLabel || 'Confirm'}
+			danger
+			onConfirm={() => {
+				const action = confirmation?.action;
+				setConfirmation(null);
+				void action?.();
+			}}
+			onCancel={() => setConfirmation(null)}
+		/>
+		</>
 	);
 }
