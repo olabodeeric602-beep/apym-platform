@@ -902,7 +902,37 @@ export function Feed() {
 																		<b>
 																			{reply.author?.full_name || 'APYM Member'}
 																		</b>
-																		<p>{reply.content}</p>
+																		{editingCommentId === reply.id ? (
+																			<div className='comment-edit-box'>
+																				<textarea
+																					value={editingCommentContent}
+																					onChange={(event) =>
+																						setEditingCommentContent(
+																							event.target.value,
+																						)
+																					}
+																				/>
+																				<div>
+																					<button
+																						onClick={() =>
+																							setEditingCommentId(null)
+																						}
+																					>
+																						Cancel
+																					</button>
+																					<button
+																						onClick={() =>
+																							void saveCommentEdit(reply)
+																						}
+																						disabled={!editingCommentContent.trim()}
+																					>
+																						Save
+																					</button>
+																				</div>
+																			</div>
+																		) : (
+																			<p>{reply.content}</p>
+																		)}
 																		<small>{formatDate(reply.created_at)}</small>
 																		<div className='comment-actions'>
 																			<button
