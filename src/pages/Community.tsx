@@ -22,6 +22,7 @@ import {
 	RefreshCw,
 	Sun,
 	Trash2,
+	ImagePlus,
 } from 'lucide-react';
 
 import { useStore } from '../lib/store';
@@ -62,6 +63,10 @@ type FeedPost = {
 	id: string;
 	author_id: string;
 	content: string;
+	image_path: string | null;
+	media_path: string | null;
+	media_type: string | null;
+	media_url: string | null;
 	visibility: string;
 	created_at: string;
 	author: Profile | null;
@@ -225,6 +230,8 @@ export function Feed() {
 
 	const [posts, setPosts] = useState<FeedPost[]>([]);
 	const [content, setContent] = useState('');
+	const [mediaFile, setMediaFile] = useState<File | null>(null);
+	const [mediaPreview, setMediaPreview] = useState('');
 	const [comments, setComments] = useState<FeedComment[]>([]);
 	const [commentInputs, setCommentInputs] = useState<Record<string, string>>(
 		{},
@@ -244,6 +251,7 @@ export function Feed() {
 
 	const loadFeed = useCallback(async () => {
 		if (!supabase || !user) return;
+		const client = supabase;
 
 		setLoading(true);
 		setError('');
@@ -251,7 +259,9 @@ export function Feed() {
 		try {
 			const { data: postRows, error: postError } = await supabase
 				.from('posts')
-				.select('id, author_id, content, visibility, created_at')
+				.select(
+					'id, author_id, content, image_path, media_path, media_type, visibility, created_at',
+				)
 				.order('is_pinned', { ascending: false })
 				.order('created_at', { ascending: false });
 
@@ -332,6 +342,26 @@ export function Feed() {
 				]),
 			);
 
+			const mediaPaths = [
+				...new Set(
+					rows
+						.map((post) => post.media_path || post.image_path)
+						.filter((path): path is string => Boolean(path)),
+				),
+			];
+			const mediaUrlMap = new Map<string, string>();
+
+			await Promise.all(
+				mediaPaths.map(async (path) => {
+					const { data, error } = await client.storage
+						.from('apym-post-media')
+						.createSignedUrl(path, 3600);
+					if (!error && data?.signedUrl) {
+						mediaUrlMap.set(path, data.signedUrl);
+					}
+				}),
+			);
+
 			setComments(
 				commentRows.map((comment) => ({
 					...comment,
@@ -350,6 +380,14 @@ export function Feed() {
 			setPosts(
 				rows.map((post) => ({
 					...post,
+					image_path: post.image_path || null,
+					media_path: post.media_path || post.image_path || null,
+					media_type:
+						post.media_type ||
+						(post.image_path ? 'image/unknown' : null),
+					media_url:
+						mediaUrlMap.get(post.media_path || post.image_path || '') ||
+						null,
 					author: profileMap.get(post.author_id) || null,
 					likes: likeRows.filter((like) => like.post_id === post.id).length,
 					comments: commentRows.filter((comment) => comment.post_id === post.id)
@@ -370,8 +408,29 @@ export function Feed() {
 		void loadFeed();
 	}, [loadFeed]);
 
+	function selectMedia(file: File | undefined) {
+		if (!file) return;
+		if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+			notify('Please choose an image or video.');
+			return;
+		}
+		if (file.size > 100 * 1024 * 1024) {
+			notify('Media files must be 100 MB or smaller.');
+			return;
+		}
+		if (mediaPreview) URL.revokeObjectURL(mediaPreview);
+		setMediaFile(file);
+		setMediaPreview(URL.createObjectURL(file));
+	}
+
+	function clearMedia() {
+		if (mediaPreview) URL.revokeObjectURL(mediaPreview);
+		setMediaPreview('');
+		setMediaFile(null);
+	}
+
 	async function publish() {
-		if (!supabase || !user || !content.trim()) return;
+		if (!supabase || !user || (!content.trim() && !mediaFile)) return;
 
 		if (!approved) {
 			notify('Your membership must be approved before publishing.');
@@ -382,15 +441,51 @@ export function Feed() {
 		setError('');
 
 		try {
+			let uploadedPath: string | null = null;
+
+			if (mediaFile) {
+				const mime = mediaFile.type;
+				const isImage = mime.startsWith('image/');
+				const isVideo = mime.startsWith('video/');
+				if (!isImage && !isVideo) {
+					throw new Error('Choose an image or video file.');
+				}
+				if (mediaFile.size > 100 * 1024 * 1024) {
+					throw new Error('Media files must be 100 MB or smaller.');
+				}
+
+				const extension = mediaFile.name.split('.').pop()?.toLowerCase() || 'bin';
+				uploadedPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+				const { error: uploadError } = await supabase.storage
+					.from('apym-post-media')
+					.upload(uploadedPath, mediaFile, {
+						contentType: mime,
+						upsert: false,
+					});
+				if (uploadError) throw uploadError;
+			}
+
 			const { error } = await supabase.from('posts').insert({
 				author_id: user.id,
 				content: content.trim(),
 				visibility: 'members',
+				media_path: uploadedPath,
+				media_type: mediaFile?.type || null,
 			});
 
-			if (error) throw error;
+			if (error) {
+				if (uploadedPath) {
+					await supabase.storage
+						.from('apym-post-media')
+						.remove([uploadedPath]);
+				}
+				throw error;
+			}
 
 			setContent('');
+			setMediaFile(null);
+			if (mediaPreview) URL.revokeObjectURL(mediaPreview);
+			setMediaPreview('');
 			notify('Your post has been published.');
 			await loadFeed();
 		} catch (err) {
@@ -591,6 +686,51 @@ export function Feed() {
 		}
 	}
 
+	async function deletePost(post: FeedPost) {
+		if (!supabase || !user || post.author_id !== user.id) return;
+		if (!window.confirm('Delete this post? This cannot be undone.')) return;
+
+		try {
+			const mediaPath = post.media_path || post.image_path;
+			const { error: deleteError } = await supabase
+				.from('posts')
+				.delete()
+				.eq('id', post.id)
+				.eq('author_id', user.id);
+			if (deleteError) throw deleteError;
+
+			if (mediaPath) {
+				await supabase.storage
+					.from('apym-post-media')
+					.remove([mediaPath]);
+			}
+
+			await loadFeed();
+			notify('Post deleted.');
+		} catch (deleteError) {
+			setError(getError(deleteError));
+		}
+	}
+
+	async function deleteComment(comment: FeedComment) {
+		if (!supabase || !user || comment.author_id !== user.id) return;
+		if (!window.confirm('Delete this comment or reply?')) return;
+
+		try {
+			const { error: deleteError } = await supabase
+				.from('comments')
+				.delete()
+				.eq('id', comment.id)
+				.eq('author_id', user.id);
+			if (deleteError) throw deleteError;
+
+			await loadFeed();
+			notify('Comment deleted.');
+		} catch (deleteError) {
+			setError(getError(deleteError));
+		}
+	}
+
 	async function sharePost(post: FeedPost) {
 		const shareText = `${post.content}\n\nShared from the APYM community.`;
 
@@ -650,21 +790,52 @@ export function Feed() {
 								disabled={!approved || publishing}
 							/>
 
+							{mediaPreview && (
+								<div className='compose-media-preview'>
+									{mediaFile?.type.startsWith('video/') ? (
+										<video src={mediaPreview} controls />
+									) : (
+										<img src={mediaPreview} alt='Selected post media' />
+									)}
+									<button
+										type='button'
+										onClick={clearMedia}
+										aria-label='Remove selected media'
+									>
+										<Trash2 size={14} />
+									</button>
+								</div>
+							)}
+
 							<div>
 								<small>
 									{approved
 										? 'Keep conversations respectful and constructive.'
 										: 'Your membership must be approved to publish.'}
 								</small>
-
-								<button
-									className='btn-primary'
-									onClick={publish}
-									disabled={!approved || publishing || !content.trim()}
-								>
-									{publishing ? <Loader2 size={15} /> : <Send size={15} />}
-									{publishing ? 'Publishing...' : 'Publish'}
-								</button>
+								<div className='compose-actions'>
+									<label className='media-upload-button'>
+										<ImagePlus size={15} />
+										Photo or video
+										<input
+											type='file'
+											accept='image/*,video/*'
+											disabled={!approved || publishing}
+											onChange={(event) => {
+												selectMedia(event.target.files?.[0]);
+												event.currentTarget.value = '';
+											}}
+										/>
+									</label>
+									<button
+										className='btn-primary'
+										onClick={publish}
+										disabled={!approved || publishing || (!content.trim() && !mediaFile)}
+									>
+										{publishing ? <Loader2 size={15} /> : <Send size={15} />}
+										{publishing ? 'Publishing...' : 'Publish'}
+									</button>
+								</div>
 							</div>
 						</div>
 					</div>
@@ -713,15 +884,24 @@ export function Feed() {
 											</small>
 										</div>
 										{post.author_id === user?.id && (
-											<button
-												className='post-edit-button'
-												onClick={() => {
-													setEditingPostId(post.id);
-													setEditingPostContent(post.content);
-												}}
-											>
-												Edit
-											</button>
+											<div className='post-owner-actions'>
+												<button
+													className='post-edit-button'
+													onClick={() => {
+														setEditingPostId(post.id);
+														setEditingPostContent(post.content);
+													}}
+												>
+													Edit
+												</button>
+												<button
+													className='post-delete-button'
+													onClick={() => void deletePost(post)}
+													aria-label='Delete post'
+												>
+													<Trash2 size={14} />
+												</button>
+											</div>
 										)}
 									</div>
 
@@ -755,6 +935,23 @@ export function Feed() {
 									) : (
 										<p className='feed-copy'>{post.content}</p>
 									)}
+
+									{post.media_url &&
+										(post.media_type?.startsWith('video/') ? (
+											<video
+												className='feed-post-media'
+												src={post.media_url}
+												controls
+												preload='metadata'
+											/>
+										) : (
+											<img
+												className='feed-post-media'
+												src={post.media_url}
+												alt='Post media'
+												loading='lazy'
+											/>
+										))}
 
 									<div className='feed-actions'>
 										<button onClick={() => toggleLike(post)}>
@@ -862,14 +1059,21 @@ export function Feed() {
 																		Reply
 																	</button>
 																	{comment.author_id === user?.id && (
-																		<button
-																			onClick={() => {
-																				setEditingCommentId(comment.id);
-																				setEditingCommentContent(comment.content);
-																			}}
-																		>
-																			Edit
-																		</button>
+																		<>
+																			<button
+																				onClick={() => {
+																					setEditingCommentId(comment.id);
+																					setEditingCommentContent(comment.content);
+																				}}
+																			>
+																				Edit
+																			</button>
+																			<button
+																				onClick={() => void deleteComment(comment)}
+																			>
+																				Delete
+																			</button>
+																		</>
 																	)}
 																</div>
 															</div>
@@ -877,14 +1081,24 @@ export function Feed() {
 
 														{postComments
 															.filter(
-																(reply) =>
-																	reply.parent_comment_id === comment.id,
+																(reply) => {
+																	let parentId = reply.parent_comment_id;
+																	while (parentId) {
+																		if (parentId === comment.id) return true;
+																		parentId =
+																			postComments.find(
+																				(candidate) => candidate.id === parentId,
+																			)?.parent_comment_id || null;
+																	}
+																	return false;
+																},
 															)
 															.map((reply) => (
-																<div
-																	className='comment-item comment-reply'
-																	key={reply.id}
-																>
+																<>
+																	<div
+																		className='comment-item comment-reply'
+																		key={reply.id}
+																	>
 																	<Avatar
 																		className='comment-avatar'
 																		imagePath={reply.author?.avatar_url}
@@ -945,19 +1159,62 @@ export function Feed() {
 																				/>
 																				{reply.likes}
 																			</button>
+																			<button
+																				onClick={() =>
+																					setReplyTarget(
+																						replyTarget === reply.id
+																							? null
+																							: reply.id,
+																					)
+																				}
+																			>
+																				Reply
+																			</button>
 																			{reply.author_id === user?.id && (
-																				<button
-																					onClick={() => {
-																						setEditingCommentId(reply.id);
-																						setEditingCommentContent(reply.content);
-																					}}
-																				>
-																					Edit
-																				</button>
+																				<>
+																					<button
+																						onClick={() => {
+																							setEditingCommentId(reply.id);
+																							setEditingCommentContent(reply.content);
+																						}}
+																					>
+																						Edit
+																					</button>
+																					<button
+																						onClick={() => void deleteComment(reply)}
+																					>
+																						Delete
+																					</button>
+																				</>
 																			)}
 																		</div>
 																	</div>
 																</div>
+																{replyTarget === reply.id && (
+																	<div className='comment-reply-box'>
+																		<input
+																			value={replyInputs[reply.id] || ''}
+																			onChange={(event) =>
+																				setReplyInputs((current) => ({
+																					...current,
+																					[reply.id]: event.target.value,
+																				}))
+																			}
+																			placeholder={`Reply to ${
+																				reply.author?.full_name || 'member'
+																			}...`}
+																		/>
+																		<button
+																			onClick={() =>
+																				void submitReply(post.id, reply.id)
+																			}
+																			disabled={!replyInputs[reply.id]?.trim()}
+																		>
+																			Reply
+																		</button>
+																	</div>
+																)}
+																</>
 															))}
 
 														{replyTarget === comment.id && (

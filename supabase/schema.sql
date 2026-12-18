@@ -156,8 +156,10 @@ create table if not exists public.member_positions (
 create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
   author_id uuid not null references public.profiles(id) on delete cascade,
-  content text not null check (length(trim(content)) between 1 and 10000),
+  content text not null default '' check (length(content) <= 10000),
   image_path text,
+  media_path text,
+  media_type text,
   visibility text not null default 'members' check (visibility in ('public','members','chapter')),
   chapter_id uuid references public.chapters(id) on delete set null,
   is_pinned boolean not null default false,
@@ -191,6 +193,12 @@ create table if not exists public.comment_likes (
 
 alter table public.comments
   add column if not exists parent_comment_id uuid references public.comments(id) on delete cascade;
+alter table public.posts
+  add column if not exists media_path text,
+  add column if not exists media_type text;
+alter table public.posts drop constraint if exists posts_content_check;
+alter table public.posts add constraint posts_content_check
+  check (length(trim(content)) between 0 and 10000);
 
 create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
@@ -628,8 +636,11 @@ insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values
  ('apym-avatars','apym-avatars',false,5242880,array['image/jpeg','image/png','image/webp']),
  ('apym-membership','apym-membership',false,5242880,array['image/jpeg','image/png','image/webp']),
- ('apym-post-media','apym-post-media',false,10485760,array['image/jpeg','image/png','image/webp'])
-on conflict (id) do nothing;
+ ('apym-post-media','apym-post-media',false,104857600,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','video/x-m4v','video/ogg'])
+on conflict (id) do update
+set public = excluded.public,
+   file_size_limit = excluded.file_size_limit,
+   allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "users upload own avatar" on storage.objects;
 create policy "users upload own avatar" on storage.objects for insert to authenticated
