@@ -65,6 +65,21 @@ create table if not exists public.positions (
   unique(title, scope)
 );
 
+insert into public.positions(title, scope, description)
+values
+  ('National President', 'national', 'National executive leadership position'),
+  ('State Coordinator', 'state', 'Coordinates APYM activities at state level'),
+  ('Founder & National President', 'national', 'Founder and national executive leadership position'),
+  ('Grand Patron', 'national', 'National patron role'),
+  ('Patroness', 'national', 'National patroness role'),
+  ('Patron', 'national', 'National patron role'),
+  ('Youth Observer', 'chapter', 'Entry leadership growth role'),
+  ('Community Contributor', 'chapter', 'Chapter community contribution role'),
+  ('Chapter Delegate', 'chapter', 'Chapter representation role'),
+  ('Executive Delegate', 'national', 'National executive programme leadership role')
+on conflict (title, scope) do update
+set description = excluded.description;
+
 create table if not exists public.member_positions (
   id uuid primary key default gen_random_uuid(),
   member_id uuid not null references public.profiles(id) on delete cascade,
