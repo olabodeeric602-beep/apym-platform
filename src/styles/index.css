@@ -2783,3 +2783,9 @@
 		background: #07142699;
 	}
 }
+
+
+*::selection {
+	background-color: #10B981;
+	color:#0C2332 ;	
+} 
