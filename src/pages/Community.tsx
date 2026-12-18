@@ -1309,7 +1309,7 @@ export function Feed() {
 
 					<button
 						className='btn-soft'
-						onClick={loadFeed}
+						onClick={() => void loadFeed(true)}
 					>
 						<RefreshCw size={15} /> Refresh feed
 					</button>
