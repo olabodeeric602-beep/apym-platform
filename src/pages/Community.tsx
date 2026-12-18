@@ -36,6 +36,7 @@ type Profile = {
 	chapter_label: string | null;
 	avatar_url: string | null;
 	membership_status?: 'pending' | 'approved' | 'rejected' | 'suspended';
+	positionTitles?: string[];
 };
 
 type Position = {
@@ -2218,7 +2219,42 @@ export function Members() {
 				.order('full_name', { ascending: true });
 
 			if (membersError) throw membersError;
-			setMembers((data || []) as Profile[]);
+			const approvedMembers = (data || []) as Profile[];
+			const memberIds = approvedMembers.map((member) => member.id);
+			const { data: approvedPositionRows } = memberIds.length
+				? await supabase
+						.from('member_positions')
+						.select('member_id, ends_on, positions(title, scope)')
+						.in('member_id', memberIds)
+				: { data: [] };
+
+			const positionMap = new Map<string, string[]>();
+			for (const row of approvedPositionRows || []) {
+				if (
+					row.ends_on &&
+					new Date(`${row.ends_on}T23:59:59`).getTime() < Date.now()
+				) {
+					continue;
+				}
+				const position = row.positions as
+					| { title: string; scope: string }
+					| { title: string; scope: string }[]
+					| null;
+				const positionList = Array.isArray(position) ? position : [position];
+				for (const item of positionList) {
+					if (!item) continue;
+					const values = positionMap.get(row.member_id) || [];
+					values.push(`${item.title} (${item.scope})`);
+					positionMap.set(row.member_id, [...new Set(values)]);
+				}
+			}
+
+			setMembers(
+				approvedMembers.map((member) => ({
+					...member,
+					positionTitles: positionMap.get(member.id) || [],
+				})),
+			);
 			if (isAdmin) {
 				const [allMembers, positionRows, chapterRows, groupRows] = await Promise.all([
 					supabase
@@ -2674,6 +2710,13 @@ export function Members() {
 							<h3>{member.full_name}</h3>
 							<p>{member.chapter_label || 'APYM member'}</p>
 							<span>{member.role.replace('_', ' ')}</span>
+							{(member.positionTitles?.length || 0) > 0 && (
+								<div className='member-position-list'>
+									{member.positionTitles?.map((position) => (
+										<small key={position}>{position}</small>
+									))}
+								</div>
+							)}
 						</article>
 					))}
 				</div>

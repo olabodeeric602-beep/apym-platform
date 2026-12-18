@@ -21,6 +21,7 @@ export type Member = {
 	avatar?: string;
 	birthday?: string | null;
 	bio?: string | null;
+	positionTitles?: string[];
 };
 
 export type Post = {
@@ -93,9 +94,42 @@ export const navItems = [
 	['About developer', '/app/developer'],
 ] as const;
 
-export function isPlatformAdmin(role?: PlatformRole): boolean {
-	return (
-		role === 'super_admin' || role === 'state_admin' || role === 'chapter_admin'
+export function isPlatformAdmin(
+	role?: PlatformRole,
+	positionTitles?: string[],
+): boolean {
+	if (
+		role === 'super_admin' ||
+		role === 'state_admin' ||
+		role === 'chapter_admin'
+	) {
+		return true;
+	}
+
+	const executiveTitles = [
+		'National President',
+		'Assistant National President',
+		'President',
+		'Assistant President',
+		'Secretary',
+		'Assistant Secretary',
+		'Publicity',
+		'Assistant Publicity',
+		'Organising',
+		'Assistant Organising',
+		'Welfare',
+		'Assistant Welfare',
+		'Contact and Mobilization',
+		'Assistant Contact and Mobilization',
+		'Legal',
+		'Assistant Legal',
+		'Fin. Sec',
+		'Assistant Fin. Sec',
+		'Treasurer',
+	];
+
+	return (positionTitles || []).some((title) =>
+		executiveTitles.includes(title.split(' (')[0]),
 	);
 }
 

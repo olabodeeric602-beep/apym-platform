@@ -114,6 +114,7 @@ function createMember(authUser: SupabaseUser): Member {
 		avatar: metadata.avatar_url || '',
 		birthday: metadata.birthday || null,
 		bio: metadata.bio || null,
+		positionTitles: [],
 	};
 }
 
@@ -142,6 +143,32 @@ async function loadMemberProfile(authUser: SupabaseUser): Promise<Member> {
 		);
 	}
 
+	const { data: positionRows } = await supabase
+		.from('member_positions')
+		.select('ends_on, positions(title, scope)')
+		.eq('member_id', authUser.id);
+
+	const positionTitles =
+		(positionRows || [])
+			.filter(
+				(row) =>
+					!row.ends_on ||
+					new Date(`${row.ends_on}T23:59:59`).getTime() >= Date.now(),
+			)
+			.flatMap((row) => {
+				const position = row.positions as
+					| { title: string; scope: string }
+					| { title: string; scope: string }[]
+					| null;
+				const items = Array.isArray(position) ? position : [position];
+				return items
+					.filter(
+						(item): item is { title: string; scope: string } =>
+							Boolean(item),
+					)
+					.map((item) => `${item.title} (${item.scope})`);
+			});
+
 	return {
 		id: data.id,
 		name: data.full_name || fallback.name,
@@ -154,6 +181,7 @@ async function loadMemberProfile(authUser: SupabaseUser): Promise<Member> {
 		avatar: data.avatar_url || '',
 		birthday: data.birthday || null,
 		bio: data.bio || null,
+		positionTitles: [...new Set(positionTitles)],
 	};
 }
 

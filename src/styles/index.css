@@ -429,6 +429,61 @@
 	text-transform: capitalize;
 }
 
+.profile-positions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px;
+	margin-top: 10px;
+}
+
+.profile-positions span {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+	padding: 5px 8px;
+	border: 1px solid var(--accent-border);
+	border-radius: 12px;
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-size: 8px;
+	font-weight: 800;
+	text-align: center;
+}
+
+.member-position-list {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 5px;
+	margin-top: 8px;
+}
+
+.member-position-list small {
+	display: inline-flex;
+	align-items: center;
+	min-height: 22px;
+	padding: 4px 7px;
+	border: 1px solid var(--accent-border);
+	border-radius: 11px;
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-size: 8px;
+	font-weight: 800;
+}
+
+.user-avatar,
+.post-avatar,
+.member-avatar,
+.comment-avatar,
+.profile-photo-avatar,
+.admin-member-avatar {
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	line-height: 1;
+}
+
 .profile-summary-details {
 	margin-top: 24px;
 	text-align: left;

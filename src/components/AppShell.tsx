@@ -282,7 +282,10 @@ export default function AppShell() {
 						<span>
 							<b>{user?.name}</b>
 							<small>
-								{user?.role.replace('_', ' ')} · {user?.chapter}
+								{user?.role.replace('_', ' ')}
+								{user?.positionTitles?.length
+									? ` · ${user.positionTitles.join(', ')}`
+									: ` · ${user?.chapter}`}
 							</small>
 						</span>
 						<ChevronDown size={15} />
@@ -403,7 +406,7 @@ export default function AppShell() {
 						>
 							{mobileSearchOpen ? <X size={19} /> : <Search size={19} />}
 						</button>
-						{isPlatformAdmin(user?.role) && (
+						{isPlatformAdmin(user?.role, user?.positionTitles) && (
 							<button
 								className='admin-header-button'
 								onClick={() => nav('/app/members')}

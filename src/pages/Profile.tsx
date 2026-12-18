@@ -23,6 +23,7 @@ type PublicProfile = {
 	membership_status: string;
 	birthday: string | null;
 	bio: string | null;
+	positionTitles?: string[];
 };
 
 export default function Profile() {
@@ -71,7 +72,41 @@ export default function Profile() {
 			if (profileError) {
 				setError(profileError.message);
 			} else {
-				setPublicProfile((data as PublicProfile | null) || null);
+				const profile = (data as PublicProfile | null) || null;
+				if (profile) {
+					const { data: positionRows } = await client
+						.from('member_positions')
+						.select('ends_on, positions(title, scope)')
+						.eq('member_id', profile.id);
+
+					const positionTitles =
+						(positionRows || [])
+							.filter(
+								(row) =>
+									!row.ends_on ||
+									new Date(`${row.ends_on}T23:59:59`).getTime() >= Date.now(),
+							)
+							.flatMap((row) => {
+								const position = row.positions as
+									| { title: string; scope: string }
+									| { title: string; scope: string }[]
+									| null;
+								const items = Array.isArray(position) ? position : [position];
+								return items
+									.filter(
+										(item): item is { title: string; scope: string } =>
+											Boolean(item),
+									)
+									.map((item) => `${item.title} (${item.scope})`);
+							});
+
+					setPublicProfile({
+						...profile,
+						positionTitles: [...new Set(positionTitles)],
+					});
+				} else {
+					setPublicProfile(null);
+				}
 			}
 			setPublicLoading(false);
 		}
@@ -191,6 +226,13 @@ export default function Profile() {
 							<span className='profile-role'>
 								{publicProfile.role.replace('_', ' ')}
 							</span>
+							{(publicProfile.positionTitles?.length || 0) > 0 && (
+								<div className='profile-positions'>
+									{publicProfile.positionTitles?.map((position) => (
+										<span key={position}>{position}</span>
+									))}
+								</div>
+							)}
 							<div className='profile-summary-details'>
 								<span>
 									<small>MEMBERSHIP</small>
@@ -274,7 +316,14 @@ export default function Profile() {
 					<h2>{user?.name}</h2>
 					<p>{user?.chapter}</p>
 					<span className='profile-role'>{user?.role.replace('_', ' ')}</span>
-					{isPlatformAdmin(user?.role) && (
+					{(user?.positionTitles?.length || 0) > 0 && (
+						<div className='profile-positions'>
+							{user?.positionTitles?.map((position) => (
+								<span key={position}>{position}</span>
+							))}
+						</div>
+					)}
+					{isPlatformAdmin(user?.role, user?.positionTitles) && (
 						<button
 							type='button'
 							className='profile-admin-button'

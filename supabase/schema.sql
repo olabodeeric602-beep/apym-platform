@@ -67,16 +67,77 @@ create table if not exists public.positions (
 
 insert into public.positions(title, scope, description)
 values
-  ('National President', 'national', 'National executive leadership position'),
-  ('State Coordinator', 'state', 'Coordinates APYM activities at state level'),
-  ('Founder & National President', 'national', 'Founder and national executive leadership position'),
-  ('Grand Patron', 'national', 'National patron role'),
-  ('Patroness', 'national', 'National patroness role'),
-  ('Patron', 'national', 'National patron role'),
-  ('Youth Observer', 'chapter', 'Entry leadership growth role'),
-  ('Community Contributor', 'chapter', 'Chapter community contribution role'),
-  ('Chapter Delegate', 'chapter', 'Chapter representation role'),
-  ('Executive Delegate', 'national', 'National executive programme leadership role')
+  ('National President', 'national', 'National executive president'),
+  ('Assistant National President', 'national', 'Assistant national executive president'),
+  ('Secretary', 'national', 'National secretary'),
+  ('Assistant Secretary', 'national', 'Assistant national secretary'),
+  ('Publicity', 'national', 'National publicity officer'),
+  ('Assistant Publicity', 'national', 'Assistant national publicity officer'),
+  ('Organising', 'national', 'National organising officer'),
+  ('Assistant Organising', 'national', 'Assistant national organising officer'),
+  ('Welfare', 'national', 'National welfare officer'),
+  ('Assistant Welfare', 'national', 'Assistant national welfare officer'),
+  ('Contact and Mobilization', 'national', 'National contact and mobilisation officer'),
+  ('Assistant Contact and Mobilization', 'national', 'Assistant national contact and mobilisation officer'),
+  ('Legal', 'national', 'National legal officer'),
+  ('Assistant Legal', 'national', 'Assistant national legal officer'),
+  ('Fin. Sec', 'national', 'National financial secretary'),
+  ('Assistant Fin. Sec', 'national', 'Assistant national financial secretary'),
+  ('Treasurer', 'national', 'National treasurer'),
+
+  ('President', 'state', 'State executive president'),
+  ('Assistant President', 'state', 'Assistant state executive president'),
+  ('Secretary', 'state', 'State secretary'),
+  ('Assistant Secretary', 'state', 'Assistant state secretary'),
+  ('Publicity', 'state', 'State publicity officer'),
+  ('Assistant Publicity', 'state', 'Assistant state publicity officer'),
+  ('Organising', 'state', 'State organising officer'),
+  ('Assistant Organising', 'state', 'Assistant state organising officer'),
+  ('Welfare', 'state', 'State welfare officer'),
+  ('Assistant Welfare', 'state', 'Assistant state welfare officer'),
+  ('Contact and Mobilization', 'state', 'State contact and mobilisation officer'),
+  ('Assistant Contact and Mobilization', 'state', 'Assistant state contact and mobilisation officer'),
+  ('Legal', 'state', 'State legal officer'),
+  ('Assistant Legal', 'state', 'Assistant state legal officer'),
+  ('Fin. Sec', 'state', 'State financial secretary'),
+  ('Assistant Fin. Sec', 'state', 'Assistant state financial secretary'),
+  ('Treasurer', 'state', 'State treasurer'),
+
+  ('President', 'lga', 'LGA executive president'),
+  ('Assistant President', 'lga', 'Assistant LGA executive president'),
+  ('Secretary', 'lga', 'LGA secretary'),
+  ('Assistant Secretary', 'lga', 'Assistant LGA secretary'),
+  ('Publicity', 'lga', 'LGA publicity officer'),
+  ('Assistant Publicity', 'lga', 'Assistant LGA publicity officer'),
+  ('Organising', 'lga', 'LGA organising officer'),
+  ('Assistant Organising', 'lga', 'Assistant LGA organising officer'),
+  ('Welfare', 'lga', 'LGA welfare officer'),
+  ('Assistant Welfare', 'lga', 'Assistant LGA welfare officer'),
+  ('Contact and Mobilization', 'lga', 'LGA contact and mobilisation officer'),
+  ('Assistant Contact and Mobilization', 'lga', 'Assistant LGA contact and mobilisation officer'),
+  ('Legal', 'lga', 'LGA legal officer'),
+  ('Assistant Legal', 'lga', 'Assistant LGA legal officer'),
+  ('Fin. Sec', 'lga', 'LGA financial secretary'),
+  ('Assistant Fin. Sec', 'lga', 'Assistant LGA financial secretary'),
+  ('Treasurer', 'lga', 'LGA treasurer'),
+
+  ('President', 'ward', 'Ward executive president'),
+  ('Assistant President', 'ward', 'Assistant ward executive president'),
+  ('Secretary', 'ward', 'Ward secretary'),
+  ('Assistant Secretary', 'ward', 'Assistant ward secretary'),
+  ('Publicity', 'ward', 'Ward publicity officer'),
+  ('Assistant Publicity', 'ward', 'Assistant ward publicity officer'),
+  ('Organising', 'ward', 'Ward organising officer'),
+  ('Assistant Organising', 'ward', 'Assistant ward organising officer'),
+  ('Welfare', 'ward', 'Ward welfare officer'),
+  ('Assistant Welfare', 'ward', 'Assistant ward welfare officer'),
+  ('Contact and Mobilization', 'ward', 'Ward contact and mobilisation officer'),
+  ('Assistant Contact and Mobilization', 'ward', 'Assistant ward contact and mobilisation officer'),
+  ('Legal', 'ward', 'Ward legal officer'),
+  ('Assistant Legal', 'ward', 'Assistant ward legal officer'),
+  ('Fin. Sec', 'ward', 'Ward financial secretary'),
+  ('Assistant Fin. Sec', 'ward', 'Assistant ward financial secretary'),
+  ('Treasurer', 'ward', 'Ward treasurer')
 on conflict (title, scope) do update
 set description = excluded.description;
 
@@ -299,6 +360,34 @@ as $$
     where p.id = auth.uid()
       and p.membership_status = 'approved'
       and p.role in ('chapter_admin','state_admin','super_admin')
+  )
+  or exists (
+    select 1
+    from public.member_positions mp
+    join public.positions pos on pos.id = mp.position_id
+    where mp.member_id = auth.uid()
+      and (mp.ends_on is null or mp.ends_on >= current_date)
+      and pos.title in (
+        'National President',
+        'Assistant National President',
+        'Secretary',
+        'Assistant Secretary',
+        'Publicity',
+        'Assistant Publicity',
+        'Organising',
+        'Assistant Organising',
+        'Welfare',
+        'Assistant Welfare',
+        'Contact and Mobilization',
+        'Assistant Contact and Mobilization',
+        'Legal',
+        'Assistant Legal',
+        'Fin. Sec',
+        'Assistant Fin. Sec',
+        'Treasurer',
+        'President',
+        'Assistant President'
+      )
   );
 $$;
 
