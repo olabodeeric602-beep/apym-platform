@@ -258,11 +258,11 @@ export function Feed() {
 
 	const approved = user?.membershipStatus === 'approved';
 
-	const loadFeed = useCallback(async () => {
+	const loadFeed = useCallback(async (showLoading = true) => {
 		if (!supabase || !user) return;
 		const client = supabase;
 
-		setLoading(true);
+		if (showLoading) setLoading(true);
 		setError('');
 
 		try {
@@ -409,7 +409,7 @@ export function Feed() {
 		} catch (err) {
 			setError(getError(err));
 		} finally {
-			setLoading(false);
+			if (showLoading) setLoading(false);
 		}
 	}, [user]);
 
@@ -496,7 +496,7 @@ export function Feed() {
 			if (mediaPreview) URL.revokeObjectURL(mediaPreview);
 			setMediaPreview('');
 			notify('Your post has been published.');
-			await loadFeed();
+			await loadFeed(false);
 		} catch (err) {
 			setError(getError(err));
 		} finally {
@@ -567,7 +567,7 @@ export function Feed() {
 			if (error) throw error;
 
 			setCommentInputs((current) => ({ ...current, [postId]: '' }));
-			await loadFeed();
+			await loadFeed(false);
 			notify('Comment published.');
 		} catch (err) {
 			setError(getError(err));
@@ -600,7 +600,7 @@ export function Feed() {
 				[parentCommentId]: '',
 			}));
 			setReplyTarget(null);
-			await loadFeed();
+			await loadFeed(false);
 			notify('Reply published.');
 		} catch (replyError) {
 			setError(getError(replyError));
@@ -665,7 +665,7 @@ export function Feed() {
 
 			setEditingPostId(null);
 			setEditingPostContent('');
-			await loadFeed();
+			await loadFeed(false);
 			notify('Post updated.');
 		} catch (editError) {
 			setError(getError(editError));
@@ -688,7 +688,7 @@ export function Feed() {
 
 			setEditingCommentId(null);
 			setEditingCommentContent('');
-			await loadFeed();
+			await loadFeed(false);
 			notify('Comment updated.');
 		} catch (editError) {
 			setError(getError(editError));
@@ -713,7 +713,7 @@ export function Feed() {
 					.remove([mediaPath]);
 			}
 
-			await loadFeed();
+			await loadFeed(false);
 			notify('Post deleted.');
 		} catch (deleteError) {
 			setError(getError(deleteError));
@@ -731,7 +731,7 @@ export function Feed() {
 				.eq('author_id', user.id);
 			if (deleteError) throw deleteError;
 
-			await loadFeed();
+			await loadFeed(false);
 			notify('Comment deleted.');
 		} catch (deleteError) {
 			setError(getError(deleteError));
