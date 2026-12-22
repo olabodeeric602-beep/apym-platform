@@ -44,7 +44,7 @@ app.use(express.json({ limit: '1mb' }));
 app.get('/api/health', (_req, res) => {
 	res.json({
 		status: 'ok',
-		service: 'APYM Backend',
+		service: 'PYFG Backend',
 		timestamp: new Date().toISOString(),
 	});
 });
@@ -62,6 +62,6 @@ app.get('*', (_req, res) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-	console.log(`APYM backend running at http://localhost:${PORT}`);
+	console.log(`PYFG backend running at http://localhost:${PORT}`);
 	console.log(`Frontend allowed at ${frontendUrl}`);
 });

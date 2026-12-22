@@ -12,7 +12,7 @@
 
 
 
-/* APYM Page Loading Screen */
+/* PYFG Page Loading Screen */
 .apym-page-loader {
   min-height: 100vh;
   display: flex;
@@ -347,20 +347,26 @@
 
 .profile-layout {
 	display: grid;
-	grid-template-columns: 320px minmax(0, 1fr);
-	gap: 16px;
+	grid-template-columns: 300px minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
 }
 
 .profile-summary {
 	text-align: center;
+	padding: 28px 24px;
+	border-radius: 12px;
+	background:
+		radial-gradient(circle at 50% 0, var(--accent-soft), transparent 38%),
+		#fff;
 }
 
 .profile-photo {
 	position: relative;
-	width: 168px;
-	height: 168px;
+	width: 160px;
+	height: 160px;
 	aspect-ratio: 1 / 1;
-	flex: 0 0 168px;
+	flex: 0 0 160px;
 	overflow: hidden;
 	margin: 0 auto 19px;
 	border-radius: 50%;
@@ -518,6 +524,22 @@
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 16px;
+}
+
+.profile-form {
+	border-radius: 12px;
+	padding: 24px;
+}
+
+.profile-form input,
+.profile-form textarea {
+	min-height: 44px;
+	border-radius: 7px;
+	font-size: 12px;
+}
+
+.profile-form textarea {
+	min-height: 116px;
 }
 
 .profile-form {
@@ -1017,6 +1039,10 @@
 }
 
 .profile-photo-avatar {
+	width: 160px;
+	height: 160px;
+	min-width: 160px;
+	min-height: 160px;
 	border: 3px solid var(--accent-border);
 	box-shadow: 0 10px 28px rgba(7, 20, 38, 0.12);
 }
@@ -2652,6 +2678,80 @@
 }
 
 @media (max-width: 700px) {
+	.app-shell .app-content {
+		padding: 18px 12px 24px;
+	}
+
+	.app-shell .top-actions {
+		gap: 4px;
+	}
+
+	.app-shell .top-actions > button {
+		width: 44px;
+		height: 44px;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+	}
+
+	.app-shell .top-actions .user-avatar {
+		width: 36px;
+		height: 36px;
+	}
+
+	.app-shell .profile-layout {
+		gap: 12px;
+	}
+
+	.app-shell .profile-summary {
+		padding: 22px 16px;
+	}
+
+	.app-shell .profile-photo,
+	.app-shell .profile-photo-avatar {
+		width: 132px;
+		height: 132px;
+		min-width: 132px;
+		min-height: 132px;
+	}
+
+	.app-shell .profile-forms {
+		grid-template-columns: 1fr;
+		gap: 12px;
+	}
+
+	.app-shell .profile-form {
+		padding: 18px 16px;
+	}
+
+	.app-shell .feed-layout {
+		grid-template-columns: 1fr;
+	}
+
+	.app-shell .feed-aside {
+		display: none;
+	}
+
+	.app-shell .compose {
+		align-items: flex-start;
+	}
+
+	.app-shell .comment-box,
+	.app-shell .comment-reply-box {
+		align-items: center;
+	}
+
+	.app-shell .comment-box input,
+	.app-shell .comment-reply-box input {
+		min-height: 44px;
+	}
+
+	.app-shell .comment-box button,
+	.app-shell .comment-reply-box button,
+	.app-shell .feed-actions button {
+		min-height: 44px;
+	}
+
 	.event-form-grid,
 	.event-grid,
 	.member-grid {
@@ -2785,7 +2885,75 @@
 }
 
 
-*::selection {
-	background-color: #10B981;
-	color:#0C2332 ;	
-} 
+/* Accent-colored document and content scrollbars */
+html,
+body,
+.app-shell,
+.app-content,
+.sidebar,
+.panel,
+.meeting-room-page,
+.lk-chat {
+	scrollbar-width: thin;
+	scrollbar-color: var(--accent)
+		color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.app-shell::-webkit-scrollbar,
+.app-content::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar,
+.panel::-webkit-scrollbar,
+.meeting-room-page::-webkit-scrollbar,
+.lk-chat::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+.app-shell::-webkit-scrollbar-track,
+.app-content::-webkit-scrollbar-track,
+.sidebar::-webkit-scrollbar-track,
+.panel::-webkit-scrollbar-track,
+.meeting-room-page::-webkit-scrollbar-track,
+.lk-chat::-webkit-scrollbar-track {
+	background: color-mix(in srgb, var(--accent) 10%, transparent);
+	border-radius: 10px;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+.app-shell::-webkit-scrollbar-thumb,
+.app-content::-webkit-scrollbar-thumb,
+.sidebar::-webkit-scrollbar-thumb,
+.panel::-webkit-scrollbar-thumb,
+.meeting-room-page::-webkit-scrollbar-thumb,
+.lk-chat::-webkit-scrollbar-thumb {
+	background: var(--accent);
+	border: 2px solid transparent;
+	border-radius: 10px;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+.app-shell::-webkit-scrollbar-thumb:hover,
+.app-content::-webkit-scrollbar-thumb:hover,
+.sidebar::-webkit-scrollbar-thumb:hover,
+.panel::-webkit-scrollbar-thumb:hover,
+.meeting-room-page::-webkit-scrollbar-thumb:hover,
+.lk-chat::-webkit-scrollbar-thumb:hover {
+	background: color-mix(in srgb, var(--accent) 82%, white);
+}
+
+/* Keep text highlighting synchronized with the chosen accent theme */
+::selection {
+	background: var(--accent);
+	color: #0c2332;
+}
+
+::-moz-selection {
+	background: var(--accent);
+	color: #0c2332;
+}

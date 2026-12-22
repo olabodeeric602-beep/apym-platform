@@ -10,7 +10,7 @@ export default function Protected({ children }: { children: ReactNode }) {
 		return (
 			<div className='page-loader'>
 				<div className='loader-spinner' />
-				<p>Verifying your APYM membership...</p>
+				<p>Verifying your PYFG membership...</p>
 			</div>
 		);
 	}
@@ -29,11 +29,11 @@ export default function Protected({ children }: { children: ReactNode }) {
 			<div className='membership-status-page'>
 				<div className='membership-status-card'>
 					<span className='membership-status-icon'>⏳</span>
-					<p className='section-kicker'>APYM MEMBERSHIP</p>
+					<p className='section-kicker'>PYFG MEMBERSHIP</p>
 					<h1>Application under review</h1>
 					<p>
 						Your account has been created successfully, but your membership is
-						awaiting approval from an authorised APYM administrator.
+						awaiting approval from an authorised PYFG administrator.
 					</p>
 					<p>
 						You will be able to access the member platform once your application
@@ -55,11 +55,11 @@ export default function Protected({ children }: { children: ReactNode }) {
 		return (
 			<div className='membership-status-page'>
 				<div className='membership-status-card'>
-					<p className='section-kicker'>APYM MEMBERSHIP</p>
+					<p className='section-kicker'>PYFG MEMBERSHIP</p>
 					<h1>Application not approved</h1>
 					<p>
 						Your membership application was not approved. Please contact the
-						APYM Secretariat for clarification.
+						PYFG Secretariat for clarification.
 					</p>
 				</div>
 			</div>
@@ -70,11 +70,11 @@ export default function Protected({ children }: { children: ReactNode }) {
 		return (
 			<div className='membership-status-page'>
 				<div className='membership-status-card'>
-					<p className='section-kicker'>APYM MEMBERSHIP</p>
+					<p className='section-kicker'>PYFG MEMBERSHIP</p>
 					<h1>Account suspended</h1>
 					<p>
-						Access to the APYM member platform has been suspended. Please
-						contact the appropriate APYM administrator.
+						Access to the PYFG member platform has been suspended. Please
+						contact the appropriate PYFG administrator.
 					</p>
 				</div>
 			</div>

@@ -196,7 +196,7 @@ export default function Profile() {
 			<>
 				<div className='page-heading'>
 					<span className='section-kicker'>MEMBER PROFILE</span>
-					<h1>{publicProfile?.full_name || 'APYM member'}</h1>
+					<h1>{publicProfile?.full_name || 'PYFG member'}</h1>
 					<p>Community profile</p>
 				</div>
 
@@ -222,7 +222,7 @@ export default function Profile() {
 								/>
 							</div>
 							<h2>{publicProfile.full_name}</h2>
-							<p>{publicProfile.chapter_label || 'APYM member'}</p>
+							<p>{publicProfile.chapter_label || 'PYFG member'}</p>
 							<span className='profile-role'>
 								{publicProfile.role.replace('_', ' ')}
 							</span>
@@ -240,7 +240,7 @@ export default function Profile() {
 								</span>
 								<span>
 									<small>CHAPTER</small>
-									<b>{publicProfile.chapter_label || 'APYM'}</b>
+									<b>{publicProfile.chapter_label || 'PYFG'}</b>
 								</span>
 							</div>
 						</section>
@@ -250,7 +250,7 @@ export default function Profile() {
 								<UserRound />
 								<div>
 									<h2>About</h2>
-									<p>Public APYM profile information.</p>
+									<p>Public PYFG profile information.</p>
 								</div>
 							</div>
 							<div className='public-profile-bio'>
@@ -278,7 +278,7 @@ export default function Profile() {
 			<div className='page-heading'>
 				<span className='section-kicker'>YOUR ACCOUNT</span>
 				<h1>Profile & account</h1>
-				<p>Keep your APYM identity, image and account details current.</p>
+				<p>Keep your PYFG identity, image and account details current.</p>
 			</div>
 
 			{error && (
@@ -296,7 +296,7 @@ export default function Profile() {
 						<Avatar
 							className='profile-photo-avatar'
 							imagePath={user?.avatar}
-							name={user?.name || 'APYM member'}
+							name={user?.name || 'PYFG member'}
 						/>
 
 						<label>
@@ -355,7 +355,7 @@ export default function Profile() {
 							<UserRound />
 							<div>
 								<h2>Public profile</h2>
-								<p>Information shown to approved APYM members.</p>
+								<p>Information shown to approved PYFG members.</p>
 							</div>
 						</div>
 

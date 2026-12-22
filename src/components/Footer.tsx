@@ -28,7 +28,7 @@ export default function Footer() {
 			if (error) throw error;
 
 			setEmail('');
-			setStatus('Thank you. You are now on the APYM update list.');
+			setStatus('Thank you. You are now on the PYFG update list.');
 		} catch (error) {
 			setStatus(
 				error instanceof Error
@@ -74,10 +74,10 @@ export default function Footer() {
 				<div className='brand footer-brand'>
 					<img
 						src='/images/apym-logo.png'
-						alt='APYM'
+						alt='PYFG'
 					/>
 					<span>
-						APYM<small>TOGETHER, WE ENHANCE THE VOICE OF THE YOUTHS</small>
+						PYFG<small>TOGETHER, WE ENHANCE THE VOICE OF THE YOUTHS</small>
 					</span>
 				</div>
 				<p>

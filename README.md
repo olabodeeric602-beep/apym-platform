@@ -1,4 +1,4 @@
-# APYM — Progressive Youths for Good Governance Forum
+# PYFG — Progressive Youths for Good Governance Forum
 
 One React + TypeScript + Vite application and one deployment for both the public homepage and member portal.
 
@@ -23,7 +23,7 @@ environment variable or committed to Git.
 
 ## Run LiveKit meetings
 
-The active meeting page uses LiveKit rooms inside APYM. It does not open an
+The active meeting page uses LiveKit rooms inside PYFG. It does not open an
 external meeting link.
 
 1. Create a LiveKit Cloud project or self-hosted LiveKit deployment.
@@ -54,8 +54,8 @@ The SQL creates chapters, profiles, membership applications, position assignment
 ## Important governance and security setup
 
 - Every new account is created with `membership_status = 'pending'` and `role = 'member'`. A user cannot grant themselves an admin role through registration or profile editing.
-- A trusted APYM administrator must review membership applications and approve members. Initial administrator promotion must be done deliberately by a trusted project owner in the Supabase SQL editor after verifying that person's identity. Do not make the first registrant an administrator automatically.
-- The SQL policies protect member-only content, applications, admin operations, leadership meeting links and private media. Review these policies with APYM leadership before real member data is entered.
+- A trusted PYFG administrator must review membership applications and approve members. Initial administrator promotion must be done deliberately by a trusted project owner in the Supabase SQL editor after verifying that person's identity. Do not make the first registrant an administrator automatically.
+- The SQL policies protect member-only content, applications, admin operations, leadership meeting links and private media. Review these policies with PYFG leadership before real member data is entered.
 - Collect personal information such as birthday, marital status and photos only when necessary, explain its purpose, and do not expose it in public member listings.
 - Live meetings are hosted by LiveKit. The Express API verifies the member
   session and issues short-lived room tokens; the LiveKit API secret remains
@@ -109,4 +109,4 @@ Authentication redirect URLs.
 
 ## Content review before launch
 
-Have APYM leadership verify the official name, titles, chapter list, public contact details, membership eligibility, consent for supplied photographs, privacy policy, moderation rules and governance/voting procedures. Do not present demo metrics as real statistics.
+Have PYFG leadership verify the official name, titles, chapter list, public contact details, membership eligibility, consent for supplied photographs, privacy policy, moderation rules and governance/voting procedures. Do not present demo metrics as real statistics.

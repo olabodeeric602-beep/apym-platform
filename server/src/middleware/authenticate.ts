@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-export type APYMUser = {
+export type PYFGUser = {
 	id: string;
 	name: string;
 	email: string;
@@ -14,7 +14,7 @@ declare global {
 	namespace Express {
 		interface Request {
 			apym?: {
-				user: APYMUser;
+				user: PYFGUser;
 				supabase: SupabaseClient;
 			};
 		}
@@ -75,19 +75,19 @@ export async function authenticate(
 			.maybeSingle();
 
 		if (profileError || !profile) {
-			res.status(403).json({ error: 'APYM member profile not found.' });
+			res.status(403).json({ error: 'PYFG member profile not found.' });
 			return;
 		}
 
 		if (profile.membership_status !== 'approved') {
-			res.status(403).json({ error: 'Your APYM membership is not approved.' });
+			res.status(403).json({ error: 'Your PYFG membership is not approved.' });
 			return;
 		}
 
 		req.apym = {
 			user: {
 				id: profile.id,
-				name: profile.full_name || 'APYM Member',
+				name: profile.full_name || 'PYFG Member',
 				email: profile.email || authData.user.email || '',
 				role: profile.role,
 				chapter_id: profile.chapter_id,
@@ -108,7 +108,7 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
 
 	if (!['chapter_admin', 'state_admin', 'super_admin'].includes(role || '')) {
 		res.status(403).json({
-			error: 'Only authorised APYM administrators can perform this action.',
+			error: 'Only authorised PYFG administrators can perform this action.',
 		});
 		return;
 	}

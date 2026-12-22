@@ -12,7 +12,7 @@ export default function Navbar() {
 			>
 				<img src='/images/apym-logo.png' />
 				<span>
-					APYM<small>PROGRESSIVE YOUTHS</small>
+					PYFG<small>PROGRESSIVE YOUTHS</small>
 				</span>
 			</Link>
 			<button

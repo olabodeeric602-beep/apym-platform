@@ -63,7 +63,7 @@ export default function AppShell() {
 				key: path,
 				type: 'Section',
 				title: label,
-				description: 'Open this area of your APYM community',
+				description: 'Open this area of your PYFG community',
 				path,
 			}));
 
@@ -122,7 +122,7 @@ export default function AppShell() {
 							key: `member-${profile.id}`,
 							type: 'Member',
 							title: profile.full_name,
-							description: `${profile.role.replace('_', ' ')} · ${profile.chapter_label || 'APYM'}`,
+							description: `${profile.role.replace('_', ' ')} · ${profile.chapter_label || 'PYFG'}`,
 							path: '/app/members',
 						})),
 						...(posts.data || []).map((post) => ({
@@ -218,10 +218,10 @@ export default function AppShell() {
 				<div className='app-brand'>
 					<img
 						src='/images/apym-logo.png'
-						alt='APYM'
+						alt='PYFG'
 					/>
 					<div>
-						APYM<small>COMMUNITY</small>
+						PYFG<small>COMMUNITY</small>
 					</div>
 					<button
 						className='close-side'
@@ -277,7 +277,7 @@ export default function AppShell() {
 						<Avatar
 							className='user-avatar'
 							imagePath={user?.avatar}
-							name={user?.name || 'APYM member'}
+							name={user?.name || 'PYFG member'}
 						/>
 						<span>
 							<b>{user?.name}</b>
@@ -325,8 +325,8 @@ export default function AppShell() {
 							<input
 								ref={searchInput}
 								name='community-search'
-								placeholder='Search your APYM community'
-								aria-label='Search APYM community'
+								placeholder='Search your PYFG community'
+								aria-label='Search PYFG community'
 								id='community-search-input'
 								type='search'
 								value={searchTerm}
@@ -434,7 +434,7 @@ export default function AppShell() {
 							<Avatar
 								className='user-avatar'
 								imagePath={user?.avatar}
-								name={user?.name || 'APYM member'}
+								name={user?.name || 'PYFG member'}
 							/>
 						</button>
 					</div>

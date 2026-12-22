@@ -14,6 +14,7 @@ import {
 	LockKeyhole,
 	X,
 	Trash2,
+	ArrowLeft,
 } from 'lucide-react';
 
 import {
@@ -358,7 +359,7 @@ export default function Meetings() {
 		setSubmitting(true);
 
 		try {
-			await apiRequest('/meetings', 'POST', {
+			const result = await apiRequest<{ meeting: Meeting }>('/meetings', 'POST', {
 				title: title.trim(),
 				description: description.trim(),
 				starts_at: startDate.toISOString(),
@@ -374,7 +375,7 @@ export default function Meetings() {
 			setShowScheduler(false);
 
 			notify('Meeting scheduled successfully.');
-			await loadMeetings();
+			setMeetings((current) => [result.meeting, ...current]);
 		} catch (scheduleError) {
 			notify(getErrorMessage(scheduleError));
 		} finally {
@@ -388,7 +389,18 @@ export default function Meetings() {
 		try {
 			await apiRequest(`/meetings/${meeting.id}/start`, 'POST');
 			notify('Meeting is now live.');
-			await loadMeetings();
+			setMeetings((current) =>
+				current.map((item) =>
+					item.id === meeting.id
+						? {
+								...item,
+								status: 'live',
+								started_at: new Date().toISOString(),
+								ended_at: null,
+							}
+						: item,
+				),
+			);
 		} catch (startError) {
 			notify(getErrorMessage(startError));
 		} finally {
@@ -407,7 +419,17 @@ export default function Meetings() {
 			}
 
 			notify('The meeting has ended.');
-			await loadMeetings();
+			setMeetings((current) =>
+				current.map((item) =>
+					item.id === meeting.id
+						? {
+								...item,
+								status: 'ended',
+								ended_at: new Date().toISOString(),
+							}
+						: item,
+				),
+			);
 		} catch (endError) {
 			notify(getErrorMessage(endError));
 		} finally {
@@ -422,7 +444,9 @@ export default function Meetings() {
 		try {
 			await apiRequest(`/meetings/${meeting.id}`, 'DELETE');
 			notify('Past meeting deleted.');
-			await loadMeetings();
+			setMeetings((current) =>
+				current.filter((item) => item.id !== meeting.id),
+			);
 		} catch (deleteError) {
 			notify(getErrorMessage(deleteError));
 		} finally {
@@ -479,6 +503,34 @@ export default function Meetings() {
 		notify('You have left the meeting.');
 	};
 
+	const handleBackToMeeting = () => {
+		const chatPane = document.querySelector<HTMLElement>('.lk-chat');
+		const closeButton = chatPane
+			? Array.from(chatPane.querySelectorAll<HTMLButtonElement>('button')).find(
+					(button) => {
+						const label =
+							button.getAttribute('aria-label') ||
+							button.getAttribute('title') ||
+							button.textContent ||
+							'';
+						return /close|back|return/i.test(label);
+					},
+				)
+			: null;
+
+		if (closeButton) {
+			closeButton.click();
+		} else {
+			const chatToggle =
+				document.querySelector<HTMLButtonElement>('.lk-chat-toggle');
+			if (chatPane && chatToggle) chatToggle.click();
+		}
+
+		document
+			.querySelector<HTMLElement>('.lk-video-conference')
+			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	};
+
 	const handleRoomEnd = async () => {
 		if (!activeRoom || !admin) return;
 		setEndingRoom(true);
@@ -496,7 +548,17 @@ export default function Meetings() {
 			await apiRequest(`/meetings/${meeting.id}/end`, 'POST');
 			setActiveRoom(null);
 			notify('The meeting has ended for everyone.');
-			await loadMeetings();
+			setMeetings((current) =>
+				current.map((item) =>
+					item.title === meeting.title
+						? {
+								...item,
+								status: 'ended',
+								ended_at: new Date().toISOString(),
+							}
+						: item,
+				),
+			);
 		} catch (roomError) {
 			notify(getErrorMessage(roomError));
 		} finally {
@@ -519,10 +581,10 @@ export default function Meetings() {
 				<div className='meeting-room-header'>
 					<div>
 						<span className='meeting-room-eyebrow'>
-							<span className='meeting-live-dot' /> APYM LIVE MEETING
+							<span className='meeting-live-dot' /> PYFG LIVE MEETING
 						</span>
 						<h1>{activeRoom.meetingTitle}</h1>
-						<p>You're connected to the APYM meeting room.</p>
+						<p>You're connected to the PYFG meeting room.</p>
 					</div>
 
 					<div className='meeting-room-header-actions'>
@@ -562,6 +624,14 @@ export default function Meetings() {
 				</div>
 
 				<div className='meeting-video-shell'>
+					<button
+						type='button'
+						className='meeting-back-to-video'
+						onClick={handleBackToMeeting}
+					>
+						<ArrowLeft size={16} />
+						Back to meeting
+					</button>
 					<LiveKitRoom
 						video
 						audio
@@ -604,11 +674,11 @@ export default function Meetings() {
 			<div className='meetings-heading'>
 				<div>
 					<span className='meetings-kicker'>
-						<Radio size={14} /> APYM COMMUNICATIONS
+						<Radio size={14} /> PYFG COMMUNICATIONS
 					</span>
 					<h1>Online Meetings</h1>
 					<p>
-						Meet, discuss ideas and connect with APYM members across chapters.
+						Meet, discuss ideas and connect with PYFG members across chapters.
 					</p>
 				</div>
 
@@ -680,7 +750,7 @@ export default function Meetings() {
 						</div>
 						<div>
 							<h2>Schedule a meeting</h2>
-							<p>Create a meeting room for APYM members.</p>
+							<p>Create a meeting room for PYFG members.</p>
 						</div>
 					</div>
 
@@ -784,7 +854,7 @@ export default function Meetings() {
 						size={25}
 						className='spin'
 					/>
-					<p>Loading APYM meetings...</p>
+					<p>Loading PYFG meetings...</p>
 				</div>
 			) : (
 				<>

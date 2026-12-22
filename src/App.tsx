@@ -76,7 +76,7 @@ function PageLoader() {
 	return (
 		<div className='apym-page-loader'>
 			<div className='apym-loader-spinner' />
-			<p>Loading APYM...</p>
+			<p>Loading PYFG...</p>
 		</div>
 	);
 }

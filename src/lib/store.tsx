@@ -106,7 +106,7 @@ function createMember(authUser: SupabaseUser): Member {
 
 	return {
 		id: authUser.id,
-		name: metadata.full_name || authUser.email?.split('@')[0] || 'APYM Member',
+		name: metadata.full_name || authUser.email?.split('@')[0] || 'PYFG Member',
 		email: authUser.email || '',
 		role: 'member',
 		chapter: metadata.chapter || 'Abia',
@@ -139,7 +139,7 @@ async function loadMemberProfile(authUser: SupabaseUser): Promise<Member> {
 
 	if (!data) {
 		throw new Error(
-			'Your APYM profile could not be found. Please contact the administrator.',
+			'Your PYFG profile could not be found. Please contact the administrator.',
 		);
 	}
 
@@ -203,7 +203,7 @@ async function checkBirthday(
 	}
 
 	setNotice(
-		`Happy birthday, ${profile.name}! Your APYM community celebrates you today.`,
+		`Happy birthday, ${profile.name}! Your PYFG community celebrates you today.`,
 	);
 	window.setTimeout(() => setNotice(''), 4500);
 
@@ -288,7 +288,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 					setUser(null);
 				}
 			} catch (error) {
-				console.error('APYM session restoration failed:', error);
+				console.error('PYFG session restoration failed:', error);
 
 				if (mounted) {
 					setUser(null);
@@ -324,7 +324,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 	}, []);
 
 	/**
-	 * Register a new APYM account.
+	 * Register a new PYFG account.
 	 * The database trigger creates its pending profile.
 	 */
 	const register = async (

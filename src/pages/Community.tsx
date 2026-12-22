@@ -36,6 +36,7 @@ type Profile = {
 	full_name: string;
 	role: string;
 	chapter_label: string | null;
+	chapter_id?: string | null;
 	avatar_url: string | null;
 	membership_status?: 'pending' | 'approved' | 'rejected' | 'suspended';
 	positionTitles?: string[];
@@ -474,13 +475,19 @@ export function Feed() {
 				if (uploadError) throw uploadError;
 			}
 
-			const { error } = await supabase.from('posts').insert({
-				author_id: user.id,
-				content: content.trim(),
-				visibility: 'members',
-				media_path: uploadedPath,
-				media_type: mediaFile?.type || null,
-			});
+			const { data: createdPost, error } = await supabase
+				.from('posts')
+				.insert({
+					author_id: user.id,
+					content: content.trim(),
+					visibility: 'members',
+					media_path: uploadedPath,
+					media_type: mediaFile?.type || null,
+				})
+				.select(
+					'id, author_id, content, image_path, media_path, media_type, visibility, created_at',
+				)
+				.single();
 
 			if (error) {
 				if (uploadedPath) {
@@ -496,7 +503,35 @@ export function Feed() {
 			if (mediaPreview) URL.revokeObjectURL(mediaPreview);
 			setMediaPreview('');
 			notify('Your post has been published.');
-			await loadFeed(false);
+			if (createdPost) {
+				let mediaUrl: string | null = null;
+				if (createdPost.media_path || createdPost.image_path) {
+					const mediaPath =
+						createdPost.media_path || createdPost.image_path || '';
+					const { data: signed } = await supabase.storage
+						.from('apym-post-media')
+						.createSignedUrl(mediaPath, 3600);
+					mediaUrl = signed?.signedUrl || null;
+				}
+
+				setPosts((current) => [
+					{
+						...createdPost,
+						media_url: mediaUrl,
+						author: {
+							id: user.id,
+							full_name: user.name,
+							role: user.role,
+							chapter_label: user.chapter,
+							avatar_url: user.avatar || null,
+						},
+						likes: 0,
+						comments: 0,
+						liked: false,
+					},
+					...current,
+				]);
+			}
 		} catch (err) {
 			setError(getError(err));
 		} finally {
@@ -558,16 +593,49 @@ export function Feed() {
 		}
 
 		try {
-			const { error } = await supabase.from('comments').insert({
-				post_id: postId,
-				author_id: user.id,
-				content: value,
-			});
+			const { data: createdComment, error } = await supabase
+				.from('comments')
+				.insert({
+					post_id: postId,
+					author_id: user.id,
+					content: value,
+				})
+				.select(
+					'id, post_id, author_id, content, created_at, parent_comment_id',
+				)
+				.single();
 
 			if (error) throw error;
 
 			setCommentInputs((current) => ({ ...current, [postId]: '' }));
-			await loadFeed(false);
+			if (createdComment) {
+				setComments((current) => [
+					...current,
+					{
+						...createdComment,
+						author: {
+							id: user.id,
+							full_name: user.name,
+							role: user.role,
+							chapter_label: user.chapter,
+							avatar_url: user.avatar || null,
+						},
+						parent_comment_id: null,
+						likes: 0,
+						liked: false,
+					},
+				]);
+				setPosts((current) =>
+					current.map((post) =>
+						post.id === postId
+							? { ...post, comments: post.comments + 1 }
+							: post,
+					),
+				);
+				setExpandedComments((current) =>
+					current.includes(postId) ? current : [...current, postId],
+				);
+			}
 			notify('Comment published.');
 		} catch (err) {
 			setError(getError(err));
@@ -586,12 +654,18 @@ export function Feed() {
 		}
 
 		try {
-			const { error: replyError } = await supabase.from('comments').insert({
-				post_id: postId,
-				author_id: user.id,
-				parent_comment_id: parentCommentId,
-				content: value,
-			});
+			const { data: createdReply, error: replyError } = await supabase
+				.from('comments')
+				.insert({
+					post_id: postId,
+					author_id: user.id,
+					parent_comment_id: parentCommentId,
+					content: value,
+				})
+				.select(
+					'id, post_id, author_id, content, created_at, parent_comment_id',
+				)
+				.single();
 
 			if (replyError) throw replyError;
 
@@ -600,7 +674,30 @@ export function Feed() {
 				[parentCommentId]: '',
 			}));
 			setReplyTarget(null);
-			await loadFeed(false);
+			if (createdReply) {
+				setComments((current) => [
+					...current,
+					{
+						...createdReply,
+						author: {
+							id: user.id,
+							full_name: user.name,
+							role: user.role,
+							chapter_label: user.chapter,
+							avatar_url: user.avatar || null,
+						},
+						likes: 0,
+						liked: false,
+					},
+				]);
+				setPosts((current) =>
+					current.map((post) =>
+						post.id === postId
+							? { ...post, comments: post.comments + 1 }
+							: post,
+					),
+				);
+			}
 			notify('Reply published.');
 		} catch (replyError) {
 			setError(getError(replyError));
@@ -665,7 +762,11 @@ export function Feed() {
 
 			setEditingPostId(null);
 			setEditingPostContent('');
-			await loadFeed(false);
+			setPosts((current) =>
+				current.map((item) =>
+					item.id === post.id ? { ...item, content: value } : item,
+				),
+			);
 			notify('Post updated.');
 		} catch (editError) {
 			setError(getError(editError));
@@ -688,7 +789,11 @@ export function Feed() {
 
 			setEditingCommentId(null);
 			setEditingCommentContent('');
-			await loadFeed(false);
+			setComments((current) =>
+				current.map((item) =>
+					item.id === comment.id ? { ...item, content: value } : item,
+				),
+			);
 			notify('Comment updated.');
 		} catch (editError) {
 			setError(getError(editError));
@@ -713,7 +818,12 @@ export function Feed() {
 					.remove([mediaPath]);
 			}
 
-			await loadFeed(false);
+			setPosts((current) =>
+				current.filter((item) => item.id !== post.id),
+			);
+			setComments((current) =>
+				current.filter((item) => item.post_id !== post.id),
+			);
 			notify('Post deleted.');
 		} catch (deleteError) {
 			setError(getError(deleteError));
@@ -731,7 +841,32 @@ export function Feed() {
 				.eq('author_id', user.id);
 			if (deleteError) throw deleteError;
 
-			await loadFeed(false);
+			setComments((current) =>
+				current.filter(
+					(item) =>
+						item.id !== comment.id &&
+						item.parent_comment_id !== comment.id,
+				),
+			);
+			setPosts((current) =>
+				current.map((post) =>
+					post.id === comment.post_id
+						? {
+								...post,
+								comments: Math.max(
+									0,
+									post.comments -
+										(comments.filter(
+											(item) =>
+												item.post_id === comment.post_id &&
+												(item.id === comment.id ||
+													item.parent_comment_id === comment.id),
+										).length),
+								),
+							}
+						: post,
+				),
+			);
 			notify('Comment deleted.');
 		} catch (deleteError) {
 			setError(getError(deleteError));
@@ -739,12 +874,12 @@ export function Feed() {
 	}
 
 	async function sharePost(post: FeedPost) {
-		const shareText = `${post.content}\n\nShared from the APYM community.`;
+		const shareText = `${post.content}\n\nShared from the PYFG community.`;
 
 		try {
 			if (navigator.share) {
 				await navigator.share({
-					title: 'APYM Community',
+					title: 'PYFG Community',
 					text: shareText,
 				});
 				notify('Post shared.');
@@ -774,7 +909,7 @@ export function Feed() {
 			<PageHead
 				eyebrow='COMMUNITY'
 				title='Community feed'
-				text='Updates, conversations and ideas from across the APYM network.'
+				text='Updates, conversations and ideas from across the PYFG network.'
 			/>
 
 			<ErrorMessage message={error} />
@@ -785,7 +920,7 @@ export function Feed() {
 						<Avatar
 							className='post-avatar'
 							imagePath={user?.avatar}
-							name={user?.name || 'APYM member'}
+							name={user?.name || 'PYFG member'}
 							onClick={() => nav('/app/profile')}
 						/>
 
@@ -872,7 +1007,7 @@ export function Feed() {
 										<Avatar
 											className='post-avatar'
 											imagePath={post.author?.avatar_url}
-											name={post.author?.full_name || 'APYM member'}
+											name={post.author?.full_name || 'PYFG member'}
 											onClick={() =>
 												nav(
 													post.author_id === user?.id
@@ -883,10 +1018,10 @@ export function Feed() {
 										/>
 
 										<div>
-											<b>{post.author?.full_name || 'APYM Member'}</b>
+											<b>{post.author?.full_name || 'PYFG Member'}</b>
 											<small>
 												{post.author?.role || 'Member'} ·{' '}
-												{post.author?.chapter_label || 'APYM'} ·{' '}
+												{post.author?.chapter_label || 'PYFG'} ·{' '}
 												{formatDate(post.created_at)}
 											</small>
 										</div>
@@ -1009,7 +1144,7 @@ export function Feed() {
 															<Avatar
 																className='comment-avatar'
 																imagePath={comment.author?.avatar_url}
-																name={comment.author?.full_name || 'APYM member'}
+																name={comment.author?.full_name || 'PYFG member'}
 																onClick={() =>
 																	nav(
 																		comment.author_id === user?.id
@@ -1020,7 +1155,7 @@ export function Feed() {
 															/>
 															<div className='comment-main'>
 																<b>
-																	{comment.author?.full_name || 'APYM Member'}
+																	{comment.author?.full_name || 'PYFG Member'}
 																</b>
 																{editingCommentId === comment.id ? (
 																	<div className='comment-edit-box'>
@@ -1126,7 +1261,7 @@ export function Feed() {
 																		className='comment-avatar'
 																		imagePath={reply.author?.avatar_url}
 																		name={
-																			reply.author?.full_name || 'APYM member'
+																			reply.author?.full_name || 'PYFG member'
 																		}
 																		onClick={() =>
 																			nav(
@@ -1138,7 +1273,7 @@ export function Feed() {
 																	/>
 																	<div className='comment-main'>
 																		<b>
-																			{reply.author?.full_name || 'APYM Member'}
+																			{reply.author?.full_name || 'PYFG Member'}
 																		</b>
 																		{editingCommentId === reply.id ? (
 																			<div className='comment-edit-box'>
@@ -1316,7 +1451,7 @@ export function Feed() {
 				</section>
 
 				<aside className='panel feed-aside'>
-					<span className='section-kicker'>APYM NETWORK</span>
+					<span className='section-kicker'>PYFG NETWORK</span>
 					<h3>Chapters & communities</h3>
 
 					{chapters.map((chapter) => (
@@ -1407,7 +1542,7 @@ export function Groups() {
 					...group,
 					joined: joinedIds.has(group.id),
 					chapterName: group.chapter_id
-						? chapterMap.get(group.chapter_id) || 'APYM'
+						? chapterMap.get(group.chapter_id) || 'PYFG'
 						: 'All chapters',
 				})),
 			);
@@ -1442,13 +1577,19 @@ export function Groups() {
 
 			if (chapterError) throw chapterError;
 
-			const { error } = await supabase.from('groups').insert({
-				name: name.trim(),
-				description: description.trim() || null,
-				chapter_id: chapter?.id || null,
-				is_private: privateGroup,
-				created_by: user.id,
-			});
+			const { data: createdGroup, error } = await supabase
+				.from('groups')
+				.insert({
+					name: name.trim(),
+					description: description.trim() || null,
+					chapter_id: chapter?.id || null,
+					is_private: privateGroup,
+					created_by: user.id,
+				})
+				.select(
+					'id, name, description, chapter_id, is_private, created_by, created_at',
+				)
+				.single();
 
 			if (error) throw error;
 
@@ -1457,7 +1598,16 @@ export function Groups() {
 			setPrivateGroup(false);
 
 			notify('Group created successfully.');
-			await loadGroups();
+			if (createdGroup) {
+				setGroups((current) => [
+					{
+						...createdGroup,
+						joined: true,
+						chapterName: chapter?.id ? user.chapter : 'All chapters',
+					},
+					...current,
+				]);
+			}
 		} catch (err) {
 			setError(getError(err));
 		} finally {
@@ -1495,8 +1645,11 @@ export function Groups() {
 
 				notify('You joined the group.');
 			}
-
-			await loadGroups();
+			setGroups((current) =>
+				current.map((item) =>
+					item.id === group.id ? { ...item, joined: !item.joined } : item,
+				),
+			);
 		} catch (err) {
 			setError(getError(err));
 		}
@@ -1523,7 +1676,7 @@ export function Groups() {
 
 					<h2>Create a group</h2>
 					<p>
-						Create an official APYM community space. Group creation is
+						Create an official PYFG community space. Group creation is
 						restricted to authorised administrators.
 					</p>
 
@@ -1575,7 +1728,7 @@ export function Groups() {
 			)}
 
 			{loading ? (
-				<LoadingMessage text='Loading APYM groups...' />
+				<LoadingMessage text='Loading PYFG groups...' />
 			) : groups.length === 0 ? (
 				<div className='panel empty-state'>
 					<Users />
@@ -1593,7 +1746,7 @@ export function Groups() {
 								{group.is_private ? <Lock /> : <Users />}
 							</div>
 
-							<span>APYM COMMUNITY · {group.chapterName}</span>
+							<span>PYFG COMMUNITY · {group.chapterName}</span>
 							<h3>{group.name}</h3>
 
 							<p>
@@ -1724,17 +1877,23 @@ export function Meetings() {
 				chapterId = chapter.id;
 			}
 
-			const { error } = await supabase.from('meetings').insert({
-				title: title.trim(),
-				description: description.trim() || null,
-				starts_at: new Date(startsAt).toISOString(),
-				ends_at: endsAt ? new Date(endsAt).toISOString() : null,
-				meeting_url: meetingUrl.trim(),
-				chapter_id: chapterId,
-				access_level: accessLevel,
-				created_by: user.id,
-				status: 'scheduled',
-			});
+			const { data: createdMeeting, error } = await supabase
+				.from('meetings')
+				.insert({
+					title: title.trim(),
+					description: description.trim() || null,
+					starts_at: new Date(startsAt).toISOString(),
+					ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+					meeting_url: meetingUrl.trim(),
+					chapter_id: chapterId,
+					access_level: accessLevel,
+					created_by: user.id,
+					status: 'scheduled',
+				})
+				.select(
+					'id, title, description, starts_at, ends_at, meeting_url, chapter_id, access_level, created_by, status, started_at, ended_at',
+				)
+				.single();
 
 			if (error) throw error;
 
@@ -1746,7 +1905,12 @@ export function Meetings() {
 			setAccessLevel('all_members');
 
 			notify('Meeting scheduled successfully.');
-			await loadMeetings();
+			if (createdMeeting) {
+				setMeetings((current) => [
+					...current,
+					createdMeeting as Meeting,
+				]);
+			}
 		} catch (err) {
 			setError(getError(err));
 		} finally {
@@ -1785,7 +1949,24 @@ export function Meetings() {
 					: 'Meeting marked as ended.',
 			);
 
-			await loadMeetings();
+			setMeetings((current) =>
+				current.map((item) =>
+					item.id === meeting.id
+						? {
+								...item,
+								status,
+								started_at:
+									status === 'live'
+										? update.started_at || new Date().toISOString()
+										: item.started_at,
+								ended_at:
+									status === 'ended'
+										? update.ended_at || new Date().toISOString()
+										: item.ended_at,
+							}
+						: item,
+				),
+			);
 		} catch (err) {
 			setError(getError(err));
 		}
@@ -1805,7 +1986,7 @@ export function Meetings() {
 			<PageHead
 				eyebrow='GATHER'
 				title='Meetings'
-				text='Official meeting information and online sessions across the APYM network.'
+				text='Official meeting information and online sessions across the PYFG network.'
 			/>
 
 			<ErrorMessage message={error} />
@@ -2064,18 +2245,32 @@ export function Proposals() {
 		setError('');
 
 		try {
-			const { error: insertError } = await supabase.from('proposals').insert({
-				author_id: user.id,
-				title: title.trim(),
-				description: description.trim(),
-				status: 'submitted',
-			});
+			const { data: createdProposal, error: insertError } = await supabase
+				.from('proposals')
+				.insert({
+					author_id: user.id,
+					title: title.trim(),
+					description: description.trim(),
+					status: 'submitted',
+				})
+				.select(
+					'id, author_id, title, description, status, created_at',
+				)
+				.single();
 
 			if (insertError) throw insertError;
 			setTitle('');
 			setDescription('');
 			notify('Your proposal was submitted for review.');
-			await loadProposals();
+			if (createdProposal) {
+				setProposals((current) => [
+					{
+						...createdProposal,
+						votes: { support: 0, oppose: 0, abstain: 0 },
+					},
+					...current,
+				]);
+			}
 		} catch (submitError) {
 			setError(getError(submitError));
 		} finally {
@@ -2103,7 +2298,26 @@ export function Proposals() {
 				);
 
 			if (voteError) throw voteError;
-			await loadProposals();
+			setProposals((current) =>
+				current.map((item) =>
+					item.id === proposal.id
+						? {
+								...item,
+								votes: {
+									support:
+										item.votes.support +
+										(value === 'support' ? 1 : 0),
+									oppose:
+										item.votes.oppose +
+										(value === 'oppose' ? 1 : 0),
+									abstain:
+										item.votes.abstain +
+										(value === 'abstain' ? 1 : 0),
+								},
+							}
+						: item,
+				),
+			);
 			notify('Your vote has been recorded.');
 		} catch (voteError) {
 			setError(getError(voteError));
@@ -2119,7 +2333,11 @@ export function Proposals() {
 				.eq('id', proposal.id);
 
 			if (statusError) throw statusError;
-			await loadProposals();
+			setProposals((current) =>
+				current.map((item) =>
+					item.id === proposal.id ? { ...item, status } : item,
+				),
+			);
 			notify(`Proposal status updated to ${status.replace('_', ' ')}.`);
 		} catch (statusError) {
 			setError(getError(statusError));
@@ -2304,15 +2522,21 @@ export function Events() {
 		setError('');
 
 		try {
-			const { error: insertError } = await supabase.from('events').insert({
-				title: title.trim(),
-				description: description.trim() || null,
-				starts_at: new Date(startsAt).toISOString(),
-				ends_at: endsAt ? new Date(endsAt).toISOString() : null,
-				location: location.trim() || null,
-				meeting_url: meetingUrl.trim() || null,
-				created_by: user.id,
-			});
+			const { data: createdEvent, error: insertError } = await supabase
+				.from('events')
+				.insert({
+					title: title.trim(),
+					description: description.trim() || null,
+					starts_at: new Date(startsAt).toISOString(),
+					ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+					location: location.trim() || null,
+					meeting_url: meetingUrl.trim() || null,
+					created_by: user.id,
+				})
+				.select(
+					'id, title, description, starts_at, ends_at, location, meeting_url, created_by',
+				)
+				.single();
 
 			if (insertError) throw insertError;
 			setTitle('');
@@ -2322,7 +2546,12 @@ export function Events() {
 			setLocation('');
 			setMeetingUrl('');
 			notify('Event published successfully.');
-			await loadEvents();
+			if (createdEvent) {
+				setEvents((current) => [
+					{ ...createdEvent, rsvp: null },
+					...current,
+				]);
+			}
 		} catch (createError) {
 			setError(getError(createError));
 		} finally {
@@ -2341,7 +2570,11 @@ export function Events() {
 				);
 
 			if (rsvpError) throw rsvpError;
-			await loadEvents();
+			setEvents((current) =>
+				current.map((item) =>
+					item.id === event.id ? { ...item, rsvp: response } : item,
+				),
+			);
 			notify('Your event response has been saved.');
 		} catch (rsvpError) {
 			setError(getError(rsvpError));
@@ -2353,7 +2586,7 @@ export function Events() {
 			<PageHead
 				eyebrow="WHAT'S HAPPENING"
 				title='Events'
-				text='Official APYM activities, programmes and gatherings.'
+				text='Official PYFG activities, programmes and gatherings.'
 			/>
 			<ErrorMessage message={error} />
 
@@ -2435,7 +2668,7 @@ export function Events() {
 								{formatDate(event.starts_at)}
 							</span>
 							<h3>{event.title}</h3>
-							<p>{event.description || 'APYM community event.'}</p>
+							<p>{event.description || 'PYFG community event.'}</p>
 							{event.location && <p>Location: {event.location}</p>}
 							{event.meeting_url && (
 								<a
@@ -2500,8 +2733,8 @@ export function Members() {
 	const [selectedPositions, setSelectedPositions] = useState<Record<string, string>>({});
 	const [selectedChapters, setSelectedChapters] = useState<Record<string, string>>({});
 	const [selectedGroups, setSelectedGroups] = useState<Record<string, string>>({});
-	const [notificationTitle, setNotificationTitle] = useState('Important APYM update');
-	const [notificationBody, setNotificationBody] = useState('This is an official APYM notification.');
+	const [notificationTitle, setNotificationTitle] = useState('Important PYFG update');
+	const [notificationBody, setNotificationBody] = useState('This is an official PYFG notification.');
 	const [savingMember, setSavingMember] = useState('');
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState('');
@@ -2660,7 +2893,7 @@ export function Members() {
 						reviewed_at: new Date().toISOString(),
 						review_note:
 							action === 'approve'
-								? 'Approved by APYM administrator'
+								? 'Approved by PYFG administrator'
 								: 'Application not approved',
 					})
 					.eq('user_id', member.id);
@@ -2744,10 +2977,10 @@ export function Members() {
 						.from('notifications')
 						.insert({
 							member_id: member.id,
-							title: notificationTitle.trim() || 'Important APYM update',
+							title: notificationTitle.trim() || 'Important PYFG update',
 							body:
 								notificationBody.trim() ||
-								'This is an official APYM notification.',
+								'This is an official PYFG notification.',
 							link: '/app/notifications',
 						});
 					if (notificationError) throw notificationError;
@@ -2785,18 +3018,18 @@ export function Members() {
 											: 'Account updated';
 			const body =
 				action === 'approve'
-					? 'Your APYM membership has been approved. Welcome to the member community.'
+					? 'Your PYFG membership has been approved. Welcome to the member community.'
 					: action === 'reject'
 						? 'Your membership application was not approved.'
 						: action === 'suspend'
-							? 'Your APYM membership has been suspended.'
+							? 'Your PYFG membership has been suspended.'
 							: action === 'restore'
-								? 'Your APYM membership has been restored.'
+								? 'Your PYFG membership has been restored.'
 								: action === 'chapter'
-									? 'Your APYM chapter assignment has been updated.'
+									? 'Your PYFG chapter assignment has been updated.'
 									: role
-										? `Your APYM role has been updated to ${role.replace('_', ' ')}.`
-										: 'Your APYM account has been updated.';
+										? `Your PYFG role has been updated to ${role.replace('_', ' ')}.`
+										: 'Your PYFG account has been updated.';
 
 			if (
 				['approve', 'reject', 'suspend', 'restore', 'promote', 'demote', 'chapter', 'assign_position', 'remove_position'].includes(
@@ -2812,7 +3045,31 @@ export function Members() {
 				if (notificationError) throw notificationError;
 			}
 
-			await loadMembers();
+			setMembers((current) =>
+				current.map((item) => {
+					if (item.id !== member.id) return item;
+					if (action === 'approve')
+						return { ...item, membership_status: 'approved' };
+					if (action === 'reject')
+						return { ...item, membership_status: 'rejected' };
+					if (action === 'suspend')
+						return { ...item, membership_status: 'suspended' };
+					if (action === 'restore')
+						return { ...item, membership_status: 'approved' };
+					if (action === 'chapter')
+						return {
+							...item,
+							chapter_id: selectedChapters[member.id] || item.chapter_id,
+							chapter_label:
+								chapters.find(
+									(chapter) =>
+										chapter.id === selectedChapters[member.id],
+								)?.name || item.chapter_label,
+						};
+					if (role) return { ...item, role };
+					return item;
+				}),
+			);
 			notify(
 				action === 'promote'
 					? `${member.full_name} was promoted successfully.`
@@ -2872,10 +3129,10 @@ export function Members() {
 			);
 			const rows = approved.map((member) => ({
 				member_id: member.id,
-				title: notificationTitle.trim() || 'Important APYM update',
+				title: notificationTitle.trim() || 'Important PYFG update',
 				body:
 					notificationBody.trim() ||
-					'This is an official APYM announcement for approved members.',
+					'This is an official PYFG announcement for approved members.',
 				link: '/app/notifications',
 			}));
 
@@ -2899,7 +3156,7 @@ export function Members() {
 			<PageHead
 				eyebrow='THE PEOPLE'
 				title='Member directory'
-				text='Approved members across the APYM network.'
+				text='Approved members across the PYFG network.'
 			/>
 			{isAdmin && (
 				<div className='member-admin-actions'>
@@ -3011,7 +3268,7 @@ export function Members() {
 								}
 							/>
 							<h3>{member.full_name}</h3>
-							<p>{member.chapter_label || 'APYM member'}</p>
+							<p>{member.chapter_label || 'PYFG member'}</p>
 							<span>{member.role.replace('_', ' ')}</span>
 							{(member.positionTitles?.length || 0) > 0 && (
 								<div className='member-position-list'>
@@ -3120,7 +3377,7 @@ export function Members() {
 										<div className='admin-member-name'>
 											<b>{member.full_name}</b>
 											<small>
-												{member.chapter_label || 'APYM'} ·{' '}
+												{member.chapter_label || 'PYFG'} ·{' '}
 												{member.role.replace('_', ' ')}
 											</small>
 										</div>
@@ -3401,7 +3658,13 @@ export function Notifications() {
 				.eq('member_id', user.id);
 
 			if (updateError) throw updateError;
-			await loadNotifications();
+			setNotifications((current) =>
+				current.map((item) =>
+					item.id === notification.id
+						? { ...item, read_at: new Date().toISOString() }
+						: item,
+				),
+			);
 			window.dispatchEvent(new Event('apym-notifications-updated'));
 			notify('Notification marked as read.');
 		} catch (readError) {
@@ -3421,7 +3684,13 @@ export function Notifications() {
 
 			if (updateError) throw updateError;
 
-			await loadNotifications();
+			setNotifications((current) =>
+				current.map((item) =>
+					item.read_at
+						? item
+						: { ...item, read_at: new Date().toISOString() },
+				),
+			);
 			window.dispatchEvent(new Event('apym-notifications-updated'));
 			notify('All notifications marked as read.');
 		} catch (readError) {
@@ -3445,7 +3714,6 @@ export function Notifications() {
 			if (deleteError) throw deleteError;
 
 			setNotifications([]);
-			await loadNotifications();
 			window.dispatchEvent(new Event('apym-notifications-updated'));
 			notify(
 				data?.length
@@ -3481,7 +3749,6 @@ export function Notifications() {
 			setNotifications((current) =>
 				current.filter((item) => item.id !== notification.id),
 			);
-			await loadNotifications();
 			window.dispatchEvent(new Event('apym-notifications-updated'));
 			notify('Notification deleted.');
 		} catch (deleteError) {
@@ -3496,7 +3763,7 @@ export function Notifications() {
 			<PageHead
 				eyebrow='STAY INFORMED'
 				title='Notifications'
-				text='Important APYM updates, community activity and birthday messages.'
+				text='Important PYFG updates, community activity and birthday messages.'
 			/>
 			{notifications.length > 0 && (
 				<div className='notification-toolbar'>

@@ -212,7 +212,7 @@ export default function Home() {
 								className='btn-primary'
 								to='/register'
 							>
-								Become part of APYM
+								Become part of PYFG
 								<ArrowRight size={17} />
 							</Link>
 
@@ -303,7 +303,7 @@ export default function Home() {
 						<div className='about-text reveal'>
 							<p>
 								Progressive Youths for Good Governance Forum in Abia, also known
-								as Abia Progressive Youth Movement (APYM), brings together
+								as Progressive Youth for Good Governance (PYFG), brings together
 								Abia-born and Abia-based youths, alongside supporters of youth
 								development from other places.
 							</p>
@@ -417,7 +417,7 @@ export default function Home() {
 							>
 								<span>{rankLevels[rankIndex].level}</span>
 								<strong>{rankLevels[rankIndex].name}</strong>
-								<small>APYM LEADERSHIP PATH</small>
+								<small>PYFG LEADERSHIP PATH</small>
 							</div>
 						</div>
 
@@ -534,7 +534,7 @@ export default function Home() {
 						</div>
 
 						<p>
-							APYM’s network includes chapters and communities in Nigeria and
+							PYFG’s network includes chapters and communities in Nigeria and
 							beyond.
 						</p>
 					</div>
@@ -631,7 +631,7 @@ export default function Home() {
 						<img
 							className='activity-large reveal'
 							src='/images/general-meeting-3.webp'
-							alt='APYM general meeting'
+							alt='PYFG general meeting'
 							loading='lazy'
 							decoding='async'
 							width='1200'
@@ -681,11 +681,11 @@ export default function Home() {
 						className='btn-dark'
 						to='/register'
 					>
-						Join the APYM community
+						Join the PYFG community
 						<ArrowRight size={17} />
 					</Link>
 
-					<span className='join-watermark'>APYM</span>
+					<span className='join-watermark'>PYFG</span>
 				</section>
 			</main>
 

@@ -41,7 +41,7 @@ export function Login() {
 	return (
 		<AuthFrame
 			title='Welcome back.'
-			subtitle='Sign in to continue to your APYM community.'
+			subtitle='Sign in to continue to your PYFG community.'
 		>
 			<form
 				onSubmit={submit}
@@ -83,7 +83,7 @@ export function Login() {
 			</form>
 
 			<p className='auth-switch'>
-				New to APYM? <Link to='/register'>Create an account</Link>
+				New to PYFG? <Link to='/register'>Create an account</Link>
 			</p>
 		</AuthFrame>
 	);
@@ -129,7 +129,7 @@ export function Register() {
 	return (
 		<AuthFrame
 			title='Your voice belongs here.'
-			subtitle='Start your APYM community journey.'
+			subtitle='Start your PYFG community journey.'
 		>
 			{done ? (
 				<div className='success-panel'>
@@ -146,7 +146,7 @@ export function Register() {
 							</p>
 
 							<p>
-								After confirming your email, return here and sign in. Your APYM
+								After confirming your email, return here and sign in. Your PYFG
 								membership will remain pending until it is reviewed by an
 								authorized administrator.
 							</p>
@@ -162,7 +162,7 @@ export function Register() {
 						<>
 							<ShieldCheck size={36} />
 
-							<h3>Welcome to APYM, {name}.</h3>
+							<h3>Welcome to PYFG, {name}.</h3>
 
 							<p>
 								Your account has been created successfully. Your membership
@@ -248,7 +248,7 @@ export function Register() {
 					</button>
 
 					<p className='auth-hint'>
-						Your account will be created through APYM's secure authentication
+						Your account will be created through PYFG's secure authentication
 						system. Membership approval is handled separately by authorized
 						administrators.
 					</p>
@@ -285,7 +285,7 @@ function AuthFrame({
 				<div>
 					<img
 						src='/images/apym-logo.png'
-						alt='APYM logo'
+						alt='PYFG logo'
 					/>
 
 					<h2>
@@ -297,12 +297,12 @@ function AuthFrame({
 					<p>Together, we enhance the voice of the youths.</p>
 				</div>
 
-				<span>APYM · COMMUNITY PLATFORM</span>
+				<span>PYFG · COMMUNITY PLATFORM</span>
 			</div>
 
 			<div className='auth-side'>
 				<div className='auth-box'>
-					<div className='section-kicker'>APYM MEMBER PORTAL</div>
+					<div className='section-kicker'>PYFG MEMBER PORTAL</div>
 
 					<h1>{title}</h1>
 

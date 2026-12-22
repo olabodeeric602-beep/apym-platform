@@ -32,7 +32,7 @@ export default function Developer() {
 					<div className='developer-story'>
 						<Code2 size={18} />
 						<p>
-							This APYM platform brings announcements, groups, meetings,
+							This PYFG platform brings announcements, groups, meetings,
 							proposals and member interactions into one reliable community
 							space—built with clarity, accessibility and real-world usefulness
 							at its core.

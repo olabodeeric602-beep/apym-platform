@@ -47,11 +47,11 @@ export const demoMember: Member = {
 export const initialPosts: Post[] = [
 	{
 		id: 'p1',
-		author: 'APYM Secretariat',
+		author: 'PYFG Secretariat',
 		role: 'State Executive',
 		chapter: 'Abia State',
 		content:
-			'Welcome to the APYM digital community. This is a shared space for announcements, constructive conversations, ideas and community updates. Let us keep our discussions respectful and focused on our mission.',
+			'Welcome to the PYFG digital community. This is a shared space for announcements, constructive conversations, ideas and community updates. Let us keep our discussions respectful and focused on our mission.',
 		createdAt: new Date(Date.now() - 3600000).toISOString(),
 		likes: 18,
 		comments: 4,
