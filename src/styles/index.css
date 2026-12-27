@@ -958,6 +958,18 @@
 }
 
 @media (max-width: 700px) {
+	.app-shell .sidebar {
+		display: flex;
+	}
+
+	.app-desktop-dock {
+		display: none;
+	}
+
+	.app-shell .app-content {
+		padding-bottom: 28px;
+	}
+
 	.comment-reply,
 	.comment-reply-box {
 		margin-left: 28px;
@@ -2788,8 +2800,103 @@
 }
 
 .app-mobile-nav,
+.app-desktop-dock,
 .sidebar-backdrop {
 	display: none;
+}
+
+.app-shell .app-main {
+	width: 100%;
+}
+
+.app-shell .sidebar {
+	display: none;
+}
+
+.app-shell .app-content {
+	padding-bottom: 104px;
+}
+
+.app-desktop-dock {
+	position: fixed;
+	z-index: 60;
+	left: 50%;
+	bottom: 18px;
+	transform: translateX(-50%);
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 48px;
+	gap: 4px;
+	min-height: 58px;
+	padding: 5px;
+	border: 1px solid color-mix(in srgb, var(--accent) 18%, #dfe7e3);
+	border-radius: 16px;
+	background: color-mix(in srgb, #fff 94%, var(--accent));
+	box-shadow:
+		0 16px 44px #06101e28,
+		0 2px 8px #06101e12;
+	backdrop-filter: blur(18px);
+}
+
+.app-desktop-dock-link {
+	position: relative;
+	display: grid;
+	width: 48px;
+	height: 48px;
+	place-items: center;
+	border: 1px solid transparent;
+	border-radius: 12px;
+	color: #71817e;
+	transition:
+		color 0.18s ease,
+		background 0.18s ease,
+		transform 0.18s ease,
+		border-color 0.18s ease;
+}
+
+.app-desktop-dock-link > span {
+	display: grid;
+	place-items: center;
+}
+
+.app-desktop-dock-link > i {
+	position: absolute;
+	left: 50%;
+	bottom: calc(100% + 9px);
+	padding: 7px 9px;
+	border-radius: 7px;
+	background: #0b1a2a;
+	color: #fff;
+	font-size: 9px;
+	font-style: normal;
+	font-weight: 700;
+	white-space: nowrap;
+	opacity: 0;
+	transform: translate(-50%, 4px);
+	pointer-events: none;
+	transition:
+		opacity 0.15s ease,
+		transform 0.15s ease;
+}
+
+.app-desktop-dock-link:hover > i,
+.app-desktop-dock-link:focus-visible > i {
+	opacity: 1;
+	transform: translate(-50%, 0);
+}
+
+.app-desktop-dock-link:hover {
+	transform: translateY(-2px);
+	border-color: var(--accent-border);
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.app-desktop-dock-link.active {
+	border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+	background: var(--accent);
+	color: #08251d;
+	box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 /* Refined desktop application navigation */

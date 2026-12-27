@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
 	Bell,
@@ -9,6 +9,13 @@ import {
 	Settings,
 	ShieldCheck,
 	X,
+	Home,
+	Newspaper,
+	Users,
+	CalendarDays,
+	Lightbulb,
+	UserRound,
+	Info,
 } from 'lucide-react';
 
 import Avatar from './Avatar';
@@ -40,6 +47,24 @@ function iconFor(label: string) {
 	};
 
 	return icons[label] || '•';
+}
+
+function desktopIconFor(label: string) {
+	const icons: Record<string, ReactNode> = {
+		Overview: <Home size={18} />,
+		'Community feed': <Newspaper size={18} />,
+		Groups: <Users size={18} />,
+		Meetings: <CalendarDays size={18} />,
+		'Proposals & ideas': <Lightbulb size={18} />,
+		Events: <CalendarDays size={18} />,
+		Members: <Users size={18} />,
+		Notifications: <Bell size={18} />,
+		Profile: <UserRound size={18} />,
+		Settings: <Settings size={18} />,
+		'About developer': <Info size={18} />,
+	};
+
+	return icons[label] || <Home size={18} />;
 }
 
 export default function AppShell() {
@@ -452,6 +477,27 @@ export default function AppShell() {
 					aria-label='Close navigation'
 				/>
 			)}
+
+			<nav
+				className='app-desktop-dock'
+				aria-label='Primary navigation'
+			>
+				{navItems.map(([label, path]) => (
+					<NavLink
+						end={path === '/app'}
+						className={({ isActive }) =>
+							isActive ? 'app-desktop-dock-link active' : 'app-desktop-dock-link'
+						}
+						to={path}
+						key={path}
+						aria-label={label}
+						title={label}
+					>
+						<span>{desktopIconFor(label)}</span>
+						<i>{label}</i>
+					</NavLink>
+				))}
+			</nav>
 
 			<nav
 				className='app-mobile-nav'
