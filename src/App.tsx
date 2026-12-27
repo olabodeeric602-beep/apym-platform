@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 
 import { StoreProvider, useStore } from './lib/store';
@@ -89,6 +89,46 @@ function Toast() {
 	if (!location.pathname.startsWith('/app')) return null;
 
 	return notice ? <div className='toast-message'>{notice}</div> : null;
+}
+
+function OfflineNotice() {
+	const [offline, setOffline] = useState(() => !navigator.onLine);
+
+	useEffect(() => {
+		const handleOffline = () => setOffline(true);
+		const handleOnline = () => setOffline(false);
+
+		window.addEventListener('offline', handleOffline);
+		window.addEventListener('online', handleOnline);
+
+		return () => {
+			window.removeEventListener('offline', handleOffline);
+			window.removeEventListener('online', handleOnline);
+		};
+	}, []);
+
+	if (!offline) return null;
+
+	return (
+		<div
+			className='offline-notice-backdrop'
+			role='alert'
+			aria-live='assertive'
+		>
+			<div className='offline-notice' role='dialog' aria-modal='true'>
+				<span className='offline-notice-icon' aria-hidden='true'>
+					!
+				</span>
+				<div>
+					<h2>You are offline</h2>
+					<p>
+						Check your internet connection. This message will close automatically
+						when you reconnect.
+					</p>
+				</div>
+			</div>
+		</div>
+	);
 }
 
 // Application routes
@@ -198,6 +238,7 @@ export default function App() {
 	return (
 		<StoreProvider>
 			<AppRoutes />
+			<OfflineNotice />
 		</StoreProvider>
 	);
 }
