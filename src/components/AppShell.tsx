@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
 	Bell,
+	ChevronDown,
+	LogOut,
+	Menu,
 	Search,
 	Settings,
 	ShieldCheck,
@@ -65,7 +68,8 @@ function desktopIconFor(label: string) {
 }
 
 export default function AppShell() {
-	const { user } = useStore();
+	const { user, logout } = useStore();
+	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -363,6 +367,89 @@ export default function AppShell() {
 				</div>
 			</div>
 
+			<aside
+				className={
+					mobileMenuOpen ? 'mobile-app-sidebar open' : 'mobile-app-sidebar'
+				}
+				id='mobile-app-navigation'
+				aria-hidden={!mobileMenuOpen}
+			>
+				<div className='mobile-sidebar-heading'>
+					<div>
+						PYFG <small>COMMUNITY</small>
+					</div>
+					<button
+						type='button'
+						onClick={() => setMobileMenuOpen(false)}
+						aria-label='Close navigation'
+					>
+						<X size={20} />
+					</button>
+				</div>
+
+				<nav aria-label='Mobile sidebar navigation'>
+					{navItems.map(([label, path]) => (
+						<NavLink
+							end={path === '/app'}
+							className={({ isActive }) =>
+								isActive ? 'mobile-side-link active' : 'mobile-side-link'
+							}
+							to={path}
+							key={path}
+							onClick={() => setMobileMenuOpen(false)}
+						>
+							<span>{iconFor(label)}</span>
+							{label}
+							{label === 'Notifications' && unreadCount > 0 && (
+								<i>{unreadCount}</i>
+							)}
+						</NavLink>
+					))}
+				</nav>
+
+				<div className='mobile-sidebar-account'>
+					<button
+						type='button'
+						onClick={() => {
+							setMobileMenuOpen(false);
+							nav('/app/profile');
+						}}
+					>
+						<Avatar
+							className='user-avatar'
+							imagePath={user?.avatar}
+							name={user?.name || 'PYFG member'}
+						/>
+						<span>
+							<b>{user?.name}</b>
+							<small>{user?.role.replace('_', ' ')}</small>
+						</span>
+						<ChevronDown size={15} />
+					</button>
+					<button
+						type='button'
+						className='mobile-signout'
+						onClick={() => {
+							setMobileMenuOpen(false);
+							void logout();
+							nav('/');
+						}}
+					>
+						<LogOut size={17} />
+						Sign out
+					</button>
+				</div>
+			</aside>
+
+			{mobileMenuOpen && (
+				<button
+					type='button'
+					className='mobile-sidebar-backdrop'
+					onClick={() => setMobileMenuOpen(false)}
+					aria-label='Close navigation'
+				/>
+			)}
+
 			<nav
 				className='app-desktop-dock'
 				aria-label='Primary navigation'
@@ -407,17 +494,19 @@ export default function AppShell() {
 								: label}
 					</NavLink>
 				))}
-				<NavLink
-					className={({ isActive }) =>
-						isActive ? 'app-mobile-link active' : 'app-mobile-link'
+				<button
+					type='button'
+					className={
+						mobileMenuOpen ? 'app-mobile-link active' : 'app-mobile-link'
 					}
-					to='/app/settings'
-					aria-label='Settings'
-					title='Settings'
+					onClick={() => setMobileMenuOpen(true)}
+					aria-label='Open navigation menu'
+					aria-expanded={mobileMenuOpen}
+					aria-controls='mobile-app-navigation'
 				>
-					<Settings size={17} />
-					Settings
-				</NavLink>
+					<Menu size={17} />
+					More
+				</button>
 			</nav>
 		</div>
 	);
