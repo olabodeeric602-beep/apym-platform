@@ -2,9 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
 	Bell,
-	ChevronDown,
-	LogOut,
-	Menu,
 	Search,
 	Settings,
 	ShieldCheck,
@@ -68,8 +65,7 @@ function desktopIconFor(label: string) {
 }
 
 export default function AppShell() {
-	const { user, logout } = useStore();
-	const [open, setOpen] = useState(false);
+	const { user } = useStore();
 	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -223,113 +219,10 @@ export default function AppShell() {
 		};
 	}, [user?.id]);
 
-	useEffect(() => {
-		if (!open) return;
-
-		function closeOnEscape(event: KeyboardEvent) {
-			if (event.key === 'Escape') setOpen(false);
-		}
-
-		window.addEventListener('keydown', closeOnEscape);
-		return () => window.removeEventListener('keydown', closeOnEscape);
-	}, [open]);
-
 	return (
 		<div className='app-shell'>
-			<aside
-				className={open ? 'sidebar open' : 'sidebar'}
-				id='app-navigation'
-			>
-				<div className='app-brand'>
-					<img
-						src='/images/apym-logo.png'
-						alt='PYFG'
-					/>
-					<div>
-						PYFG<small>COMMUNITY</small>
-					</div>
-					<button
-						className='close-side'
-						onClick={() => setOpen(false)}
-						aria-label='Close navigation'
-					>
-						<X />
-					</button>
-				</div>
-
-				<div className='side-label'>WORKSPACE</div>
-
-				{navItems.map(([label, path]) => (
-					<NavLink
-						end={path === '/app'}
-						onClick={() => setOpen(false)}
-						className={({ isActive }) =>
-							isActive ? 'side-link active' : 'side-link'
-						}
-						to={path}
-						key={path}
-					>
-						<span className='side-icon'>{iconFor(label)}</span>
-						{label}
-						{label === 'Notifications' && unreadCount > 0 && (
-							<i className='side-count'>{unreadCount}</i>
-						)}
-					</NavLink>
-				))}
-
-				<div className='sidebar-bottom'>
-					<div className='side-label'>YOUR ACCOUNT</div>
-					<button
-						className='side-link'
-						onClick={() => nav('/app/settings')}
-					>
-						<Settings size={17} /> Settings
-					</button>
-					<button
-						className='side-link'
-						onClick={() => {
-							void logout();
-							nav('/');
-						}}
-					>
-						<LogOut size={17} /> Sign out
-					</button>
-
-					<button
-						className='user-mini'
-						onClick={() => nav('/app/profile')}
-					>
-						<Avatar
-							className='user-avatar'
-							imagePath={user?.avatar}
-							name={user?.name || 'PYFG member'}
-						/>
-						<span>
-							<b>{user?.name}</b>
-							<small>
-								{user?.role.replace('_', ' ')}
-								{user?.positionTitles?.length
-									? ` · ${user.positionTitles.join(', ')}`
-									: ` · ${user?.chapter}`}
-							</small>
-						</span>
-						<ChevronDown size={15} />
-					</button>
-				</div>
-			</aside>
-
 			<div className='app-main'>
 				<header className='app-topbar'>
-					<button
-						className='mobile-toggle'
-						onClick={() => setOpen(!open)}
-						aria-label={open ? 'Close navigation' : 'Open navigation'}
-						aria-expanded={open}
-						aria-controls='app-navigation'
-					>
-						{open ? <X /> : <Menu />}
-					</button>
-
 					<div
 						className={
 							mobileSearchOpen
@@ -469,14 +362,6 @@ export default function AppShell() {
 					<Outlet />
 				</div>
 			</div>
-
-			{open && (
-				<button
-					className='sidebar-backdrop'
-					onClick={() => setOpen(false)}
-					aria-label='Close navigation'
-				/>
-			)}
 
 			<nav
 				className='app-desktop-dock'
