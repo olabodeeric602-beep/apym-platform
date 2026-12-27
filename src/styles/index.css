@@ -1282,7 +1282,7 @@
 
 .feed-post-media {
 	width: 100%;
-	max-width: 720px;
+	max-width: 100%;
 	height: auto;
 	max-height: 420px;
 	margin-right: auto;
@@ -1637,6 +1637,17 @@
 :root[data-color-mode='dark'] .app-shell .app-mobile-nav {
 	border-color: #2a3942;
 	background: #19262e;
+}
+
+:root[data-color-mode='dark'] .app-desktop-dock {
+	border-color: color-mix(in srgb, var(--accent) 28%, #34454e);
+	background: color-mix(in srgb, #19262e 88%, var(--accent));
+}
+
+:root[data-color-mode='dark'] .app-shell .app-main {
+	background:
+		radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 18rem),
+		#111b22;
 }
 
 :root[data-color-mode='dark'] .app-shell .app-mobile-link {
@@ -2809,12 +2820,29 @@
 	width: 100%;
 }
 
+.app-shell .app-main {
+	background:
+		radial-gradient(circle at 92% 8%, var(--accent-soft), transparent 18rem),
+		#f3f6f5;
+}
+
 .app-shell .sidebar {
 	display: none;
 }
 
 .app-shell .app-content {
 	padding-bottom: 104px;
+}
+
+.app-shell .app-topbar {
+	border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, #e4eae7);
+	box-shadow:
+		inset 0 -2px 0 color-mix(in srgb, var(--accent) 24%, transparent),
+		0 5px 24px #172c3a08;
+}
+
+.app-shell .app-content {
+	max-width: 1380px;
 }
 
 .app-desktop-dock {
@@ -2829,9 +2857,9 @@
 	gap: 4px;
 	min-height: 58px;
 	padding: 5px;
-	border: 1px solid color-mix(in srgb, var(--accent) 18%, #dfe7e3);
+	border: 1px solid color-mix(in srgb, var(--accent) 38%, #dfe7e3);
 	border-radius: 16px;
-	background: color-mix(in srgb, #fff 94%, var(--accent));
+	background: color-mix(in srgb, #fff 88%, var(--accent));
 	box-shadow:
 		0 16px 44px #06101e28,
 		0 2px 8px #06101e12;
@@ -3030,6 +3058,16 @@
 	.app-shell .app-topbar {
 		padding-right: 24px;
 		padding-left: 24px;
+	}
+
+	.app-desktop-dock {
+		grid-auto-columns: 44px;
+		min-height: 54px;
+	}
+
+	.app-desktop-dock-link {
+		width: 44px;
+		height: 44px;
 	}
 }
 
