@@ -511,6 +511,8 @@ export default function AppShell() {
 						}
 						to={path}
 						key={path}
+						aria-label={label}
+						title={label}
 					>
 						<span>{iconFor(label)}</span>
 						{label === 'Overview'
@@ -520,15 +522,17 @@ export default function AppShell() {
 								: label}
 					</NavLink>
 				))}
-				<button
-					className={open ? 'app-mobile-link active' : 'app-mobile-link'}
-					onClick={() => setOpen(!open)}
-					aria-expanded={open}
-					aria-controls='app-navigation'
+				<NavLink
+					className={({ isActive }) =>
+						isActive ? 'app-mobile-link active' : 'app-mobile-link'
+					}
+					to='/app/settings'
+					aria-label='Settings'
+					title='Settings'
 				>
-					<Menu size={17} />
-					More
-				</button>
+					<Settings size={17} />
+					Settings
+				</NavLink>
 			</nav>
 		</div>
 	);
