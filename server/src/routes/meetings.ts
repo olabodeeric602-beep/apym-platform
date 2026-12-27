@@ -111,7 +111,7 @@ router.post('/', authenticate, requireAdmin, async (req, res) => {
 			return;
 		}
 
-		const roomName = `apym-${randomUUID()}`;
+		const roomName = `pyfg-${randomUUID()}`;
 		const resolvedChapterId =
 			access_level === 'chapter'
 				? chapter_id || req.apym!.user.chapter_id

@@ -2783,6 +2783,80 @@
 	display: none;
 }
 
+/* Refined desktop application navigation */
+.app-shell .sidebar {
+	width: 268px;
+	padding: 22px 14px 18px;
+	border-right: 1px solid #ffffff12;
+	background:
+		radial-gradient(circle at 20% 0, color-mix(in srgb, var(--accent) 12%, transparent), transparent 28%),
+		#091727;
+}
+
+.app-shell .app-brand {
+	margin: 0 4px 22px;
+	padding: 8px 10px 18px;
+	border-bottom: 1px solid #ffffff12;
+}
+
+.app-shell .side-label {
+	padding-right: 12px;
+	padding-left: 12px;
+	color: #78958d;
+}
+
+.app-shell .side-link {
+	min-height: 43px;
+	margin: 3px 0;
+	padding: 10px 12px;
+	border-radius: 9px;
+	transition:
+		background 0.18s ease,
+		color 0.18s ease,
+		transform 0.18s ease;
+}
+
+.app-shell .side-link:hover {
+	transform: translateX(2px);
+}
+
+.app-shell .side-icon {
+	display: grid;
+	width: 28px;
+	height: 28px;
+	place-items: center;
+	border-radius: 7px;
+	background: #ffffff0b;
+}
+
+.app-shell .side-link.active .side-icon {
+	background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.app-shell .sidebar-bottom {
+	padding-top: 8px;
+}
+
+.app-shell .user-mini {
+	min-height: 58px;
+	margin-top: 12px;
+	padding: 12px 8px 4px;
+	border-radius: 10px;
+	border-top: 1px solid #ffffff17;
+}
+
+.app-shell .app-topbar {
+	height: 68px;
+	padding: 0 32px;
+	box-shadow: 0 5px 24px #172c3a08;
+}
+
+.app-shell .top-search {
+	width: min(390px, 48%);
+	min-height: 42px;
+	border-radius: 9px;
+}
+
 @media (min-width: 701px) and (max-width: 900px) {
 	.app-shell .sidebar {
 		width: 220px;
@@ -2858,26 +2932,32 @@
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 		min-height: calc(62px + env(safe-area-inset-bottom));
-		padding: 5px 4px env(safe-area-inset-bottom);
-		background: #fff;
-		border-top: 1px solid #e4eae7;
-		box-shadow: 0 -5px 20px #172c3a0d;
+		padding: 7px 6px env(safe-area-inset-bottom);
+		background: color-mix(in srgb, #fff 94%, var(--accent));
+		border-top: 1px solid color-mix(in srgb, var(--accent) 12%, #e4eae7);
+		box-shadow: 0 -8px 28px #172c3a14;
+		backdrop-filter: blur(16px);
 	}
 
 	.app-mobile-link {
 		display: flex;
 		min-width: 0;
-		min-height: 48px;
+		min-height: 50px;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
 		gap: 3px;
+		margin: 0 2px;
 		border: 0;
+		border-radius: 12px;
 		background: transparent;
 		color: #72817e;
-		font-size: 9px;
+		font-size: 9.5px;
 		line-height: 1.2;
 		text-align: center;
+		transition:
+			background 0.18s ease,
+			color 0.18s ease;
 	}
 
 	.app-mobile-link > span,
@@ -2887,7 +2967,8 @@
 	}
 
 	.app-mobile-link.active {
-		color: #138b67;
+		background: var(--accent-soft);
+		color: var(--accent);
 		font-weight: 700;
 	}
 

@@ -2290,6 +2290,15 @@ export function Proposals() {
 		}
 
 		try {
+			const { data: previousVote, error: previousVoteError } = await supabase
+				.from('proposal_votes')
+				.select('vote')
+				.eq('proposal_id', proposal.id)
+				.eq('voter_id', user.id)
+				.maybeSingle();
+
+			if (previousVoteError) throw previousVoteError;
+
 			const { error: voteError } = await supabase
 				.from('proposal_votes')
 				.upsert(
@@ -2299,24 +2308,25 @@ export function Proposals() {
 
 			if (voteError) throw voteError;
 			setProposals((current) =>
-				current.map((item) =>
-					item.id === proposal.id
-						? {
-								...item,
-								votes: {
-									support:
-										item.votes.support +
-										(value === 'support' ? 1 : 0),
-									oppose:
-										item.votes.oppose +
-										(value === 'oppose' ? 1 : 0),
-									abstain:
-										item.votes.abstain +
-										(value === 'abstain' ? 1 : 0),
-								},
-							}
-						: item,
-				),
+				current.map((item) => {
+					if (item.id !== proposal.id) return item;
+
+					const oldVote = previousVote?.vote as
+						| 'support'
+						| 'oppose'
+						| 'abstain'
+						| undefined;
+					const votes = { ...item.votes };
+
+					if (oldVote && oldVote !== value) {
+						votes[oldVote] = Math.max(0, votes[oldVote] - 1);
+					}
+					if (oldVote !== value) {
+						votes[value] += 1;
+					}
+
+					return { ...item, votes };
+				}),
 			);
 			notify('Your vote has been recorded.');
 		} catch (voteError) {
@@ -2953,9 +2963,10 @@ export function Members() {
 				if (action === 'group_admin') {
 					const { error: groupError } = await supabase
 						.from('group_members')
-						.update({ group_role: 'admin' })
-						.eq('member_id', member.id)
-						.eq('group_id', groupId);
+						.upsert(
+							{ member_id: member.id, group_id: groupId, group_role: 'admin' },
+							{ onConflict: 'group_id,member_id' },
+						);
 					if (groupError) throw groupError;
 				} else {
 					const { error: groupError } = await supabase
@@ -3581,9 +3592,9 @@ export function Notifications() {
 	const [deletingId, setDeletingId] = useState<string | null>(null);
 	const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
 
-	const loadNotifications = useCallback(async () => {
+	const loadNotifications = useCallback(async (showLoading = true) => {
 		if (!supabase || !user) return;
-		setLoading(true);
+		if (showLoading) setLoading(true);
 		setError('');
 
 		try {
@@ -3598,7 +3609,7 @@ export function Notifications() {
 		} catch (loadError) {
 			setError(getError(loadError));
 		} finally {
-			setLoading(false);
+			if (showLoading) setLoading(false);
 		}
 	}, [user]);
 
@@ -3609,7 +3620,7 @@ export function Notifications() {
 	useEffect(() => {
 		const refreshOnFocus = () => {
 			if (document.visibilityState === 'visible') {
-				void loadNotifications();
+				void loadNotifications(false);
 			}
 		};
 
@@ -3637,7 +3648,7 @@ export function Notifications() {
 					filter: `member_id=eq.${user.id}`,
 				},
 				() => {
-					void loadNotifications();
+					void loadNotifications(false);
 					window.dispatchEvent(new Event('apym-notifications-updated'));
 				},
 			)
