@@ -2290,15 +2290,6 @@ export function Proposals() {
 		}
 
 		try {
-			const { data: previousVote, error: previousVoteError } = await supabase
-				.from('proposal_votes')
-				.select('vote')
-				.eq('proposal_id', proposal.id)
-				.eq('voter_id', user.id)
-				.maybeSingle();
-
-			if (previousVoteError) throw previousVoteError;
-
 			const { error: voteError } = await supabase
 				.from('proposal_votes')
 				.upsert(
@@ -2308,27 +2299,24 @@ export function Proposals() {
 
 			if (voteError) throw voteError;
 			setProposals((current) =>
-				current.map((item) => {
-					if (item.id !== proposal.id) return item;
-
-					const oldValue = previousVote?.vote as
-						| 'support'
-						| 'oppose'
-						| 'abstain'
-						| undefined;
-					const votes = { ...item.votes };
-
-					if (oldValue && oldValue !== value) {
-						votes[oldValue] = Math.max(0, votes[oldValue] - 1);
-					}
-					if (!oldValue) {
-						votes[value] += 1;
-					} else if (oldValue !== value) {
-						votes[value] += 1;
-					}
-
-					return { ...item, votes };
-				}),
+				current.map((item) =>
+					item.id === proposal.id
+						? {
+								...item,
+								votes: {
+									support:
+										item.votes.support +
+										(value === 'support' ? 1 : 0),
+									oppose:
+										item.votes.oppose +
+										(value === 'oppose' ? 1 : 0),
+									abstain:
+										item.votes.abstain +
+										(value === 'abstain' ? 1 : 0),
+								},
+							}
+						: item,
+				),
 			);
 			notify('Your vote has been recorded.');
 		} catch (voteError) {
